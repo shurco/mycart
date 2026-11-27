@@ -184,6 +184,9 @@ var groupOnlySettingKeys = []string{
 	"branding_logo",
 	"branding_favicon",
 	"branding_tagline",
+	// The WAF's list sources are managed through its own endpoints, which
+	// download and validate them.
+	"waf_iplists",
 }
 
 // UpdateSetting updates a setting value by key.

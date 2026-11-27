@@ -154,6 +154,10 @@ func TestCSRFProtect_MountedOnSessionSurfaces(t *testing.T) {
 		{http.MethodPost, "/api/sign/in"},
 		{http.MethodPost, "/api/sign/out"},
 		{http.MethodPatch, "/api/_/settings/account"},
+		{http.MethodPatch, "/api/_/settings/waf"},
+		{http.MethodPut, "/api/_/settings/waf/config"},
+		{http.MethodPost, "/api/_/settings/waf/iplists/block"},
+		{http.MethodDelete, "/api/_/settings/waf/iplists/block/abc"},
 		{http.MethodPatch, "/api/_/products/abcdefghijklmno/active"},
 		{http.MethodDelete, "/api/_/customers/abcdefghijklmno"},
 	}

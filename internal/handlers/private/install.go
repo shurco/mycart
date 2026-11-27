@@ -8,6 +8,7 @@ import (
 	"github.com/shurco/mycart/internal/database"
 	"github.com/shurco/mycart/internal/models"
 	"github.com/shurco/mycart/internal/queries"
+	"github.com/shurco/mycart/internal/waf"
 	"github.com/shurco/mycart/pkg/errors"
 	"github.com/shurco/mycart/pkg/logging"
 	"github.com/shurco/mycart/pkg/webutil"
@@ -125,6 +126,13 @@ func installCurrent(c fiber.Ctx, request *models.Install) error {
 		}
 		logging.New().ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
+	}
+	// The install just turned the WAF on in detection mode; start it now rather
+	// than at the next restart. A failure is logged, not the install's problem.
+	if m := waf.Default(); m != nil {
+		if err := m.Apply(c.Context()); err != nil {
+			logging.New().ErrorStack(err)
+		}
 	}
 	return webutil.Response(c, fiber.StatusOK, "Cart installed", nil)
 }
