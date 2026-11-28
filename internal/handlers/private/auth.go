@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
 	"github.com/shurco/mycart/internal/models"
@@ -55,39 +56,54 @@ func SignIn(c fiber.Ctx) error {
 		return webutil.StatusBadRequest(c, "wrong user email address or password")
 	}
 
-	// Create a server-revocable first-party session token.
+	// Create a server-revocable first-party session with token pair.
 	settingJWT, err := queries.GetSettingByGroup[models.JWT](c.Context(), db)
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}
 
-	userID := uuid.New()
-	expires := time.Now().Add(time.Hour * time.Duration(settingJWT.ExpireHours)).Unix()
-	token, err := jwtutil.GenerateNewToken(settingJWT.Secret, userID.String(), expires, nil)
+	sessionID := uuid.NewString()
+
+	// Generate access (15 min) and refresh (7 days) tokens
+	accessToken, refreshToken, accessExp, refreshExp, err := jwtutil.GenerateTokenPair(
+		settingJWT.Secret, sessionID, 15, 10080)
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}
 
-	// Add session record. Written through SessionValue so the row carries the
-	// role the admin middleware checks for rather than a second copy of it.
+	// Add session record (for access token revocation)
 	if err := db.AddSession(c.Context(),
-		userID.String(), queries.SessionValue(queries.SessionRoleAdmin, ""), expires); err != nil {
+		sessionID, queries.SessionValue(queries.SessionRoleAdmin, ""), accessExp); err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}
 
+	// Store refresh token
+	refreshID := sessionID + ":r:" + time.Now().Format("20060102150405")
+	if err := db.AddRefreshToken(c.Context(), refreshID, sessionID, "admin", refreshExp); err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+
+	// Set cookie for browser clients (backward compatibility)
 	c.Cookie(&fiber.Cookie{
 		Name:     "token",
-		Value:    token,
-		Expires:  time.Unix(expires, 0),
+		Value:    accessToken,
+		Expires:  time.Unix(accessExp, 0),
 		HTTPOnly: true,
 		Secure:   c.Protocol() == "https",
 		SameSite: "Strict",
 	})
 
-	return webutil.StatusOK(c, "Signed in", nil)
+	// Return tokens in body for API clients
+	return webutil.StatusOK(c, "Signed in", map[string]any{
+		"access_token":        accessToken,
+		"refresh_token":       refreshToken,
+		"expires_at":          accessExp,
+		"refresh_expires_at":  refreshExp,
+	})
 }
 
 // SignOut invalidates the user session and clears the authentication token.
@@ -115,7 +131,14 @@ func SignOut(c fiber.Ctx) error {
 		return webutil.StatusInternalServerError(c)
 	}
 
+	// Delete session (revokes access token)
 	if err := db.DeleteSession(c.Context(), claims.ID); err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+
+	// Delete all refresh tokens for this session
+	if err := db.DeleteRefreshTokensByUser(c.Context(), claims.ID, "admin"); err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}
@@ -129,4 +152,106 @@ func SignOut(c fiber.Ctx) error {
 	})
 
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// Refresh issues a new token pair from a valid refresh token.
+//
+// @Summary      Refresh access token
+// @Description  Exchange a refresh token for a new access + refresh token pair
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Param        request body object{refresh_token=string} true "Refresh token"
+// @Success      200 {object} webutil.HTTPResponse "New token pair"
+// @Failure      400 {object} webutil.HTTPResponse "Invalid or expired refresh token"
+// @Failure      500 {object} webutil.HTTPResponse "Internal server error"
+// @Router       /api/sign/refresh [post]
+func Refresh(c fiber.Ctx) error {
+	db := queries.DB()
+	log := logging.New()
+
+	var req struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if err := c.Bind().Body(&req); err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusBadRequest(c, "invalid request")
+	}
+	if req.RefreshToken == "" {
+		return webutil.StatusBadRequest(c, "refresh_token required")
+	}
+
+	settingJWT, err := queries.GetSettingByGroup[models.JWT](c.Context(), db)
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+
+	// Parse and validate refresh token
+	claims := jwt.MapClaims{}
+	token, err := jwt.ParseWithClaims(req.RefreshToken, claims, func(t *jwt.Token) (any, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, jwt.ErrSignatureInvalid
+		}
+		if err := jwtutil.ValidateHeader(t); err != nil {
+			return nil, err
+		}
+		return []byte(settingJWT.Secret), nil
+	}, jwtutil.ParserOptions()...)
+	if err != nil || !token.Valid {
+		return webutil.StatusBadRequest(c, "invalid or expired refresh token")
+	}
+
+	// Validate token type is "refresh"
+	if err := jwtutil.ValidateTokenType(claims, jwtutil.TokenTypeRefresh); err != nil {
+		return webutil.StatusBadRequest(c, "not a refresh token")
+	}
+
+	refreshID, err := jwtutil.SessionID(claims)
+	if err != nil {
+		return webutil.StatusBadRequest(c, "invalid refresh token")
+	}
+
+	// Check refresh token exists in DB and is not expired
+	sessionID, role, err := db.GetRefreshToken(c.Context(), refreshID)
+	if err != nil {
+		return webutil.StatusBadRequest(c, "refresh token not found or expired")
+	}
+	if role != "admin" {
+		return webutil.StatusBadRequest(c, "invalid refresh token role")
+	}
+
+	// Delete old refresh token (rotation)
+	if err := db.DeleteRefreshToken(c.Context(), refreshID); err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+
+	// Generate new token pair
+	newAccessToken, newRefreshToken, accessExp, refreshExp, err := jwtutil.GenerateTokenPair(
+		settingJWT.Secret, sessionID, 15, 10080)
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+
+	// Update session expiry
+	if err := db.UpdateSession(c.Context(), sessionID, queries.SessionValue(queries.SessionRoleAdmin, ""), accessExp); err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+
+	// Store new refresh token
+	newRefreshID := sessionID + ":r:" + time.Now().Format("20060102150405")
+	if err := db.AddRefreshToken(c.Context(), newRefreshID, sessionID, "admin", refreshExp); err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+
+	return webutil.StatusOK(c, "Token refreshed", map[string]any{
+		"access_token":       newAccessToken,
+		"refresh_token":      newRefreshToken,
+		"expires_at":         accessExp,
+		"refresh_expires_at": refreshExp,
+	})
 }
