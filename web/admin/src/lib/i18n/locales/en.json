@@ -560,6 +560,7 @@
     "reviewCRSSetup": "CRS setup",
     "reviewCustomConf": "Custom rules",
     "reviewCRSFiles": "CRS rule files",
+    "reviewIPSources": "IP list sources",
     "pathRulesTitle": "Path rules",
     "pathDesc": "Restrict URL prefixes to IP addresses from a list. Anyone not in the list gets a 403.",
     "pathLabel": "URL path",
