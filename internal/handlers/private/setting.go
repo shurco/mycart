@@ -249,6 +249,9 @@ func UpdateSetting(c fiber.Ctx) error {
 	if settingKey == "password" {
 		password := request.(*models.Password)
 		if err := db.UpdatePassword(c.Context(), password); err != nil {
+			if errors.Is(err, errors.ErrWrongPassword) || errors.Is(err, errors.ErrUserNotFound) {
+				return webutil.StatusBadRequest(c, err.Error())
+			}
 			log.ErrorStack(err)
 			return webutil.StatusInternalServerError(c)
 		}

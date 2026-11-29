@@ -7,11 +7,11 @@
  */
 export function generateSlugFallback(name: string): string {
   return name
-    .toLowerCase()                 // "My Product" → "my product"
-    .replace(/\s+/g, '-')          // "my product" → "my-product"
-    .replace(/[^a-z0-9-]/g, '')    // Remove special chars
-    .replace(/-+/g, '-')           // Remove consecutive hyphens
-    .replace(/^-|-$/g, '')         // Trim hyphens from edges
+    .toLowerCase() // "My Product" → "my product"
+    .replace(/\s+/g, '-') // "my product" → "my-product"
+    .replace(/[^a-z0-9-]/g, '') // Remove special chars
+    .replace(/-+/g, '-') // Remove consecutive hyphens
+    .replace(/^-|-$/g, '') // Trim hyphens from edges
 }
 
 /**
@@ -22,25 +22,18 @@ export function generateSlugFallback(name: string): string {
  * @throws Error if API call fails or returns invalid response
  */
 export async function generateSlugFromAPI(name: string): Promise<string> {
-  const response = await fetch('/api/_/products/slug/generate', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ name })
-  })
+  const { apiPost } = await import('$lib/utils/api')
+  const res = await apiPost('/api/_/products/slug/generate', { name })
 
-  if (!response.ok) {
-    throw new Error(`API returned ${response.status}`)
+  if (!res.success) {
+    throw new Error(`API returned error: ${res.message}`)
   }
 
-  const data = await response.json()
-
-  if (!data.result?.slug) {
+  if (!res.result?.slug) {
     throw new Error('Invalid API response format')
   }
 
-  return data.result.slug
+  return res.result.slug
 }
 
 /**
@@ -49,7 +42,7 @@ export async function generateSlugFromAPI(name: string): Promise<string> {
  * @param name - Product name
  * @returns Promise<{slug: string, error?: string}> - Generated slug and optional error message
  */
-export async function generateSlug(name: string): Promise<{slug: string, error?: string}> {
+export async function generateSlug(name: string): Promise<{ slug: string; error?: string }> {
   try {
     const slug = await generateSlugFromAPI(name)
     return { slug }

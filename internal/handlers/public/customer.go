@@ -163,6 +163,7 @@ func CustomerSignOut(c fiber.Ctx) error {
 		HTTPOnly: true,
 		Secure:   c.Protocol() == "https",
 		SameSite: "Lax",
+		Path:     "/api/customer/refresh",
 	})
 
 	return c.SendStatus(fiber.StatusNoContent)
@@ -245,23 +246,22 @@ func issueCustomerSession(c fiber.Ctx, customerID string) error {
 		return webutil.StatusInternalServerError(c)
 	}
 
-	// Set cookie for browser clients
+	// Refresh token in HttpOnly cookie scoped to the refresh endpoint only;
+	// access token returned in body (stored in JS memory, never in storage).
 	c.Cookie(&fiber.Cookie{
 		Name:     middleware.CookieCustomerToken,
-		Value:    accessToken,
-		Expires:  time.Unix(accessExp, 0),
+		Value:    refreshToken,
+		Expires:  time.Unix(refreshExp, 0),
 		HTTPOnly: true,
 		Secure:   c.Protocol() == "https",
 		SameSite: "Lax",
+		Path:     "/api/customer/refresh",
 	})
 
-	// Return tokens in body for API clients
 	return webutil.StatusOK(c, "Signed in", map[string]any{
-		"id":                  customerID,
-		"access_token":        accessToken,
-		"refresh_token":       refreshToken,
-		"expires_at":          accessExp,
-		"refresh_expires_at":  refreshExp,
+		"id":           customerID,
+		"access_token": accessToken,
+		"expires_at":   accessExp,
 	})
 }
 
@@ -326,14 +326,8 @@ func CustomerRefresh(c fiber.Ctx) error {
 	db := queries.DB()
 	log := logging.New()
 
-	var req struct {
-		RefreshToken string `json:"refresh_token"`
-	}
-	if err := c.Bind().Body(&req); err != nil {
-		log.ErrorStack(err)
-		return webutil.StatusBadRequest(c, "invalid request")
-	}
-	if req.RefreshToken == "" {
+	refreshTokenStr := c.Cookies(middleware.CookieCustomerToken)
+	if refreshTokenStr == "" {
 		return webutil.StatusBadRequest(c, "refresh_token required")
 	}
 
@@ -343,7 +337,7 @@ func CustomerRefresh(c fiber.Ctx) error {
 		return webutil.StatusInternalServerError(c)
 	}
 
-	refreshID, sessionID, customerID, err := validateCustomerRefreshToken(c.Context(), req.RefreshToken, secret)
+	refreshID, sessionID, customerID, err := validateCustomerRefreshToken(c.Context(), refreshTokenStr, secret)
 	if err != nil {
 		return webutil.StatusBadRequest(c, err.Error())
 	}
@@ -371,10 +365,18 @@ func CustomerRefresh(c fiber.Ctx) error {
 		return webutil.StatusInternalServerError(c)
 	}
 
+	c.Cookie(&fiber.Cookie{
+		Name:     middleware.CookieCustomerToken,
+		Value:    newRefreshToken,
+		Expires:  time.Unix(refreshExp, 0),
+		HTTPOnly: true,
+		Secure:   c.Protocol() == "https",
+		SameSite: "Lax",
+		Path:     "/api/customer/refresh",
+	})
+
 	return webutil.StatusOK(c, "Token refreshed", map[string]any{
-		"access_token":       newAccessToken,
-		"refresh_token":      newRefreshToken,
-		"expires_at":         accessExp,
-		"refresh_expires_at": refreshExp,
+		"access_token": newAccessToken,
+		"expires_at":   accessExp,
 	})
 }

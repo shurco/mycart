@@ -3,9 +3,10 @@
   import Main from '$lib/layouts/Main.svelte'
   import { FormButton, FormInput, PageHeader, PageState, Section } from '$lib/components'
   import { loadSettings, saveSettings } from '$lib/utils/settingsHelpers'
-  import { saveData } from '$lib/utils/apiHelpers'
   import { validators, validateFields } from '$lib/utils/validation'
   import { translate } from '$lib/i18n'
+  import { apiUpdate } from '$lib/utils/api'
+  import { showMessage } from '$lib/utils'
 
   // Reactive translation function
   let t = $derived($translate)
@@ -55,16 +56,13 @@
       return
     }
 
-    const result = await saveData<PasswordData>(
-      '/api/_/settings/password',
-      passwordData,
-      true,
-      t('settings.passwordUpdated'),
-      t('settings.failedToUpdatePassword')
-    )
-
-    if (result !== null) {
+    const res = await apiUpdate('/api/_/settings/password', passwordData)
+    if (res.success) {
+      showMessage(t('settings.passwordUpdated'), 'connextSuccess')
       passwordData = { old: '', new: '' }
+    } else {
+      const msg = res.message === 'wrong password' ? t('settings.wrongPassword') : t('settings.failedToUpdatePassword')
+      showMessage(msg, 'connextError')
     }
   }
 </script>

@@ -7,6 +7,7 @@
   import FormButton from '$lib/components/form/Button.svelte'
   import { apiPost, apiGet } from '$lib/utils/api'
   import { showMessage } from '$lib/utils/message'
+  import { accessToken } from '$lib/stores/auth'
   import LanguageSelect from '$lib/components/LanguageSelect.svelte'
   import { translate } from '$lib/i18n'
 
@@ -49,6 +50,7 @@
     try {
       const res = await apiPost(`/api/sign/in`, { email, password })
       if (res?.success) {
+        accessToken.set(res.result?.access_token ?? null)
         goto(`${base}/products`)
       } else {
         showMessage(res?.result || res?.message || t('auth.loginFailed'), 'connextError')

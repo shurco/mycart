@@ -3,6 +3,7 @@
   import { goto } from '$app/navigation'
   import CabinetUnavailable from '$lib/components/CabinetUnavailable.svelte'
   import { apiGet, apiPost } from '$lib/utils/api'
+  import { accessToken } from '$lib/stores/auth'
   import { formatCurrency } from '$lib/utils/currency'
   import { handleNavigation } from '$lib/utils/navigation'
   import { translate, locale } from '$lib/i18n'
@@ -72,6 +73,7 @@
       return
     }
 
+    accessToken.set(null)
     goto('/')
   }
 

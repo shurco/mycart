@@ -26,6 +26,7 @@
     keywords: '',
     description: ''
   })
+  let fullProduct = $state<Product | null>(null)
 
   onMount(async () => {
     await loadProduct()
@@ -34,6 +35,7 @@
   async function loadProduct() {
     const product = await loadData<Product>(`/api/_/products/${drawer.product.id}`, t('products.failedToLoadProduct'))
     if (product) {
+      fullProduct = product
       seoData = {
         title: product.seo?.title || '',
         keywords: product.seo?.keywords || '',
@@ -43,11 +45,12 @@
   }
 
   async function handleSubmit() {
+    if (!fullProduct) return
     await saveData<Product>(
       `/api/_/products/${drawer.product.id}`,
-      { seo: seoData },
+      { ...fullProduct, seo: seoData },
       true,
-      t('products.failedToSave'),
+      t('products.seoUpdated'),
       t('products.failedToSave')
     )
   }

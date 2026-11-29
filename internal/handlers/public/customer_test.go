@@ -49,17 +49,24 @@ func enableCabinet(t *testing.T) {
 	}
 }
 
-// cabinetCookie returns the session cookie a sign-in response set.
-func cabinetCookie(t *testing.T, resp *http.Response) string {
+// cabinetBearer extracts the access_token from a sign-in response body and
+// returns it in "Bearer <token>" form for use with testutil.DoRequest.
+func cabinetBearer(t *testing.T, resp *http.Response) string {
 	t.Helper()
+	defer func() { _ = resp.Body.Close() }()
 
-	for _, c := range resp.Cookies() {
-		if c.Name == middleware.CookieCustomerToken && c.Value != "" {
-			return c.Name + "=" + c.Value
-		}
+	var payload struct {
+		Result struct {
+			AccessToken string `json:"access_token"`
+		} `json:"result"`
 	}
-	t.Fatalf("response carries no %s cookie", middleware.CookieCustomerToken)
-	return ""
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		t.Fatalf("decode signin response: %v", err)
+	}
+	if payload.Result.AccessToken == "" {
+		t.Fatal("signin response missing access_token")
+	}
+	return "Bearer " + payload.Result.AccessToken
 }
 
 // TestCustomerCabinetDisabled is the off switch: a shop that does not want a
@@ -137,15 +144,23 @@ func TestCustomerSignUpAndIn(t *testing.T) {
 
 	var cookie string
 
-	t.Run("signs in and sets the cabinet cookie", func(t *testing.T) {
+	t.Run("signs in, sets HttpOnly refresh cookie, returns access_token in body", func(t *testing.T) {
 		resp := testutil.DoRequest(t, app, http.MethodPost, "/api/customer/signin",
 			`{"email":"buyer@example.com","password":"Passw0rd!"}`, "")
-		testutil.AssertStatus(t, resp, http.StatusOK)
 
-		cookie = cabinetCookie(t, resp)
-		if want := middleware.CookieCustomerToken + "="; cookie[:len(want)] != want {
-			t.Errorf("cookie = %q", cookie)
+		testutil.AssertStatusCode(t, resp.StatusCode, http.StatusOK)
+
+		var hasRefreshCookie bool
+		for _, c := range resp.Cookies() {
+			if c.Name == middleware.CookieCustomerToken && c.Value != "" && c.HttpOnly {
+				hasRefreshCookie = true
+			}
 		}
+		if !hasRefreshCookie {
+			t.Fatal("expected HttpOnly refresh cookie")
+		}
+
+		cookie = cabinetBearer(t, resp)
 	})
 
 	t.Run("serves the signed-in customer", func(t *testing.T) {
@@ -206,9 +221,9 @@ func TestCustomerCabinetRejectsAnAdminSession(t *testing.T) {
 // (secret_image_1.png of the first product in their order).
 const cabinetFileID = "QLYUrC7p3XuXRFC"
 
-// signUpAndIn creates an account and returns its cabinet cookie. The two calls
-// are kept together because every test below needs both and the cabinet never
-// signs a new account in by itself.
+// signUpAndIn creates an account and returns a Bearer token for use with
+// testutil.DoRequest. The two calls are kept together because every test below
+// needs both and the cabinet never signs a new account in by itself.
 func signUpAndIn(t *testing.T, app *fiber.App, email, password string) string {
 	t.Helper()
 
@@ -218,9 +233,8 @@ func signUpAndIn(t *testing.T, app *fiber.App, email, password string) string {
 	testutil.AssertStatus(t, resp, http.StatusOK)
 
 	resp = testutil.DoRequest(t, app, http.MethodPost, "/api/customer/signin", body, "")
-	testutil.AssertStatus(t, resp, http.StatusOK)
-
-	return cabinetCookie(t, resp)
+	testutil.AssertStatusCode(t, resp.StatusCode, http.StatusOK)
+	return cabinetBearer(t, resp)
 }
 
 // digitalFileName returns the stored name of a digital file, which is the part

@@ -89,22 +89,21 @@ func SignIn(c fiber.Ctx) error {
 		return webutil.StatusInternalServerError(c)
 	}
 
-	// Set cookie for browser clients (backward compatibility)
+	// Refresh token in HttpOnly cookie scoped to the refresh endpoint only;
+	// access token returned in body (stored in JS memory, never in storage).
 	c.Cookie(&fiber.Cookie{
 		Name:     "token",
-		Value:    accessToken,
-		Expires:  time.Unix(accessExp, 0),
+		Value:    refreshToken,
+		Expires:  time.Unix(refreshExp, 0),
 		HTTPOnly: true,
 		Secure:   c.Protocol() == "https",
 		SameSite: "Strict",
+		Path:     "/api/sign/refresh",
 	})
 
-	// Return tokens in body for API clients
 	return webutil.StatusOK(c, "Signed in", map[string]any{
-		"access_token":        accessToken,
-		"refresh_token":       refreshToken,
-		"expires_at":          accessExp,
-		"refresh_expires_at":  refreshExp,
+		"access_token": accessToken,
+		"expires_at":   accessExp,
 	})
 }
 
@@ -151,6 +150,7 @@ func SignOut(c fiber.Ctx) error {
 		HTTPOnly: true,
 		Secure:   c.Protocol() == "https",
 		SameSite: "Strict",
+		Path:     "/api/sign/refresh",
 	})
 
 	return c.SendStatus(fiber.StatusNoContent)
@@ -210,14 +210,8 @@ func Refresh(c fiber.Ctx) error {
 	db := queries.DB()
 	log := logging.New()
 
-	var req struct {
-		RefreshToken string `json:"refresh_token"`
-	}
-	if err := c.Bind().Body(&req); err != nil {
-		log.ErrorStack(err)
-		return webutil.StatusBadRequest(c, "invalid request")
-	}
-	if req.RefreshToken == "" {
+	refreshTokenStr := c.Cookies("token")
+	if refreshTokenStr == "" {
 		return webutil.StatusBadRequest(c, "refresh_token required")
 	}
 
@@ -227,7 +221,7 @@ func Refresh(c fiber.Ctx) error {
 		return webutil.StatusInternalServerError(c)
 	}
 
-	refreshID, sessionID, err := validateAdminRefreshToken(c.Context(), req.RefreshToken, settingJWT.Secret)
+	refreshID, sessionID, err := validateAdminRefreshToken(c.Context(), refreshTokenStr, settingJWT.Secret)
 	if err != nil {
 		return webutil.StatusBadRequest(c, err.Error())
 	}
@@ -255,10 +249,18 @@ func Refresh(c fiber.Ctx) error {
 		return webutil.StatusInternalServerError(c)
 	}
 
+	c.Cookie(&fiber.Cookie{
+		Name:     "token",
+		Value:    newRefreshToken,
+		Expires:  time.Unix(refreshExp, 0),
+		HTTPOnly: true,
+		Secure:   c.Protocol() == "https",
+		SameSite: "Strict",
+		Path:     "/api/sign/refresh",
+	})
+
 	return webutil.StatusOK(c, "Token refreshed", map[string]any{
-		"access_token":       newAccessToken,
-		"refresh_token":      newRefreshToken,
-		"expires_at":         accessExp,
-		"refresh_expires_at": refreshExp,
+		"access_token": newAccessToken,
+		"expires_at":   accessExp,
 	})
 }

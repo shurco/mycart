@@ -1,7 +1,10 @@
 import nprogress from 'nprogress'
-const { start, done } = nprogress
+import { get } from 'svelte/store'
+import { accessToken } from '$lib/stores/auth'
 import type { ApiResponse, RequestOptions } from '$lib/types/api'
 import { extractErrorMessage } from './errorExtractor'
+
+const { start, done } = nprogress
 
 export async function apiGet<T = any>(url: string): Promise<ApiResponse<T>> {
   return handleRequest<T>(url, {
@@ -27,10 +30,25 @@ export async function apiDelete<T = any>(url: string): Promise<ApiResponse<T>> {
   })
 }
 
-async function handleRequest<T = any>(url: string, options: RequestOptions): Promise<ApiResponse<T>> {
+async function handleRequest<T = any>(url: string, options: RequestOptions, isRetry = false): Promise<ApiResponse<T>> {
   try {
     start()
+    const token = get(accessToken)
+    if (token) {
+      options.headers = { ...(options.headers as Record<string, string>), Authorization: `Bearer ${token}` }
+    }
+
     const response = await fetch(url, options)
+
+    if (response.status === 401 && !isRetry) {
+      const refreshed = await attemptRefresh()
+      if (refreshed) {
+        done()
+        return handleRequest<T>(url, { ...options, headers: {} }, true)
+      }
+      accessToken.set(null)
+      return { success: false, message: 'Session expired' } as ApiResponse<T>
+    }
 
     if (response.status === 204) {
       return { success: true } as ApiResponse<T>
@@ -65,6 +83,22 @@ async function handleRequest<T = any>(url: string, options: RequestOptions): Pro
   } finally {
     done()
   }
+}
+
+async function attemptRefresh(): Promise<boolean> {
+  try {
+    const res = await fetch('/api/sign/refresh', {
+      method: 'POST',
+      credentials: 'include'
+    })
+    if (!res.ok) return false
+    const data = await res.json()
+    if (data?.success && data?.result?.access_token) {
+      accessToken.set(data.result.access_token)
+      return true
+    }
+  } catch {}
+  return false
 }
 
 function createOptions(method: 'POST' | 'PATCH', body?: any): RequestOptions {
