@@ -14,10 +14,11 @@
     modelValue?: string
     placeholder?: string
     id?: string
+    readonly?: boolean
     onupdateModelValue?: (value: string) => void
   }
 
-  let { modelValue = $bindable(''), placeholder = '', id = undefined, onupdateModelValue }: Props = $props()
+  let { modelValue = $bindable(''), placeholder = '', id = undefined, readonly = false, onupdateModelValue }: Props = $props()
 
   interface ActionState {
     active: boolean
@@ -73,7 +74,9 @@
         })
       ],
       content: modelValue,
+      editable: !readonly,
       onUpdate: ({ editor }) => {
+        if (readonly) return
         const html = editor.getHTML()
         modelValue = html
         onupdateModelValue?.(html)
@@ -92,8 +95,8 @@
   })
 </script>
 
-<div class="editor">
-  {#if editor}
+<div class="editor {readonly ? 'editor-readonly' : ''}">
+  {#if editor && !readonly}
     <div class="editor-toolbar" role="toolbar" aria-label={t('editor.toolbar')}>
       {#each ACTION_GROUPS as group, index (index)}
         {#if index > 0}
@@ -127,6 +130,10 @@
    */
   .editor {
     @apply rounded border border-gray-300 bg-white focus-within:border-green-600 focus-within:ring-1 focus-within:ring-green-600;
+  }
+
+  .editor-readonly {
+    @apply bg-gray-50 focus-within:border-gray-300 focus-within:ring-0 cursor-default;
   }
 
   /*

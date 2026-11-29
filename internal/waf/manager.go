@@ -37,10 +37,10 @@ import (
 // It is the way back in for an operator whose rules lock the panel out.
 const DisableEnv = "MYCART_WAF"
 
-// ConfigPath is the request path that saves custom.conf. It is never inspected:
-// the CRS would block the very rule text being saved and so lock the operator
-// out of fixing the rules.
-const ConfigPath = "/api/_/settings/waf/config"
+// SettingsPrefix is the admin API path prefix for WAF settings. These paths are
+// never inspected: the CRS would block rule text and IP list updates and lock
+// the operator out.
+const SettingsPrefix = "/api/_/settings/waf"
 
 // Source kinds.
 const (
@@ -62,6 +62,8 @@ var (
 	ErrSourceExists = errors.New("source already added")
 	// ErrWouldLockOut is returned when a blocklist would block the requester.
 	ErrWouldLockOut = errors.New("the list contains your own IP address")
+	// ErrPathLockOut is returned when a path rule would lock the operator out.
+	ErrPathLockOut = errors.New("path rule would lock you out of the admin panel")
 )
 
 // Store is the persistence the manager needs; queries.Base provides it.
@@ -114,7 +116,7 @@ func New(dir string, store Store, fetcher *Fetcher) *Manager {
 // otherwise. It is safe to mount before the WAF has ever been applied.
 func (m *Manager) Middleware() fiber.Handler {
 	return func(c fiber.Ctx) error {
-		if !m.active.Load() || c.Path() == ConfigPath {
+		if !m.active.Load() || strings.HasPrefix(c.Path(), SettingsPrefix) {
 			return c.Next()
 		}
 		h := m.mw.Load()
@@ -157,8 +159,12 @@ func (m *Manager) applyLocked(ctx context.Context) error {
 	if err := m.ensureFiles(); err != nil {
 		return m.fail(err)
 	}
+	lists, err := m.store.GetWAFIPLists(ctx)
+	if err != nil {
+		return m.fail(err)
+	}
 	hasAllow, hasBlock := m.nonEmpty(allowList), m.nonEmpty(blockList)
-	if err := writeAtomic(filepath.Join(m.dir, mainFile), []byte(buildMain(s, hasAllow, hasBlock))); err != nil {
+	if err := writeAtomic(filepath.Join(m.dir, mainFile), []byte(buildMain(s, hasAllow, hasBlock, lists.PathRules))); err != nil {
 		return m.fail(err)
 	}
 
@@ -257,7 +263,7 @@ func (m *Manager) SaveConfig(ctx context.Context, text string) error {
 		return err
 	}
 	overlay := fstest.MapFS{customFile: {Data: []byte(text)}}
-	trial := buildMain(s, m.nonEmpty(allowList), m.nonEmpty(blockList))
+	trial := buildMain(s, m.nonEmpty(allowList), m.nonEmpty(blockList), nil)
 	waf, err := coraza.NewWAF(coraza.NewWAFConfig().
 		WithRootFS(m.rootFS(overlay)).
 		WithDirectives(trial))
@@ -311,6 +317,231 @@ func (m *Manager) countLines(rel string) int {
 		return 0
 	}
 	return strings.Count(string(b), "\n")
+}
+
+// ReviewData is the full audit snapshot returned by the review endpoint.
+type ReviewData struct {
+	Status           Status             `json:"status"`
+	Settings         models.WAF         `json:"settings"`
+	MainConf         string             `json:"main_conf"`
+	IPLists          *models.WAFIPLists `json:"ip_lists"`
+	AllowListContent string             `json:"allow_list_content"`
+	BlockListContent string             `json:"block_list_content"`
+	CorazaConf       string             `json:"coraza_conf"`
+	CRSSetup         string             `json:"crs_setup"`
+	CustomConf       string             `json:"custom_conf"`
+	CRSFiles         []string           `json:"crs_files"`
+}
+
+// Review returns a full audit snapshot: running status, persisted settings,
+// the generated main.conf, IP list sources, and merged list file contents.
+func (m *Manager) Review(ctx context.Context) (ReviewData, error) {
+	s, err := m.settings(ctx)
+	if err != nil {
+		return ReviewData{}, err
+	}
+	lists, err := m.store.GetWAFIPLists(ctx)
+	if err != nil {
+		return ReviewData{}, err
+	}
+	hasAllow := m.nonEmpty(allowList)
+	hasBlock := m.nonEmpty(blockList)
+	mainConf := buildMain(s, hasAllow, hasBlock, lists.PathRules)
+
+	readList := func(rel string) string {
+		b, err := os.ReadFile(filepath.Join(m.dir, rel))
+		if err != nil {
+			return ""
+		}
+		return string(b)
+	}
+
+	root := m.rootFS(nil)
+	readBundle := func(name string) string {
+		b, err := fs.ReadFile(root, name)
+		if err != nil {
+			return ""
+		}
+		return string(b)
+	}
+	listDir := func(dir string) []string {
+		entries, err := fs.ReadDir(root, dir)
+		if err != nil {
+			return nil
+		}
+		names := make([]string, 0, len(entries))
+		for _, e := range entries {
+			if !e.IsDir() {
+				names = append(names, e.Name())
+			}
+		}
+		return names
+	}
+
+	setupFile, crsDir := "@crs-setup.conf.example", "@owasp_crs"
+	if s.CRS == models.WAFCRSLTS {
+		setupFile, crsDir = "@crs-setup-lts.conf.example", "@owasp_crs_lts"
+	}
+
+	return ReviewData{
+		Status:           m.Status(),
+		Settings:         s,
+		MainConf:         mainConf,
+		IPLists:          lists,
+		AllowListContent: readList(allowList),
+		BlockListContent: readList(blockList),
+		CorazaConf:       readBundle("@coraza.conf-recommended"),
+		CRSSetup:         readBundle(setupFile),
+		CustomConf:       readList(customFile),
+		CRSFiles:         listDir(crsDir),
+	}, nil
+}
+
+// pathFile returns the absolute path of a path rule's downloaded IP list.
+func (m *Manager) pathFile(ruleID int) string {
+	return filepath.Join(m.dir, pathListFile(ruleID))
+}
+
+// nextPathRuleID returns the next available Coraza rule ID in the 1010–1099 range.
+func nextPathRuleID(rules []models.WAFPathRule) (int, error) {
+	max := rulePathBase - 1
+	for _, r := range rules {
+		if r.RuleID > max {
+			max = r.RuleID
+		}
+	}
+	next := max + 1
+	if next >= 1100 {
+		return 0, errors.New("path rule limit reached (max 90 rules)")
+	}
+	return next, nil
+}
+
+// AddPathRule adds a path-scoped IP allowlist rule, downloads it immediately,
+// and rebuilds main.conf.
+func (m *Manager) AddPathRule(ctx context.Context, path, rawURL, msg, clientIP string) (*models.WAFPathRule, error) {
+	rawURL, err := ValidateURL(rawURL)
+	if err != nil {
+		return nil, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	lists, err := m.store.GetWAFIPLists(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id := SourceID(rawURL)
+	for _, r := range lists.PathRules {
+		if r.ID == id && r.Path == path {
+			return nil, ErrSourceExists
+		}
+	}
+	ruleID, err := nextPathRuleID(lists.PathRules)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(m.pathFile(ruleID)), 0o775); err != nil {
+		return nil, err
+	}
+
+	fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+	entries, err := m.fetcher.Fetch(fctx, rawURL)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s: %w", ErrDownload, rawURL, err)
+	}
+	if err := writeAtomic(m.pathFile(ruleID), []byte(strings.Join(entries, "\n")+"\n")); err != nil {
+		return nil, err
+	}
+
+	// If path rule restricts admin panel and clientIP is not in the list, reject
+	adminPaths := []string{"/api/_/", "/_/"}
+	for _, prefix := range adminPaths {
+		if strings.HasPrefix(path, prefix) || strings.HasPrefix(prefix, path) {
+			if clientIP != "" && !Contains(entries, clientIP) {
+				return nil, ErrPathLockOut
+			}
+			break
+		}
+	}
+
+	rule := models.WAFPathRule{
+		ID: id, Path: path, URL: rawURL, RuleID: ruleID, Message: msg,
+		Entries: len(entries), LastOK: time.Now().Unix(), LastTry: time.Now().Unix(),
+	}
+	lists.PathRules = append(lists.PathRules, rule)
+	if err := m.store.SetWAFIPLists(ctx, lists); err != nil {
+		_ = os.Remove(m.pathFile(ruleID))
+		return nil, err
+	}
+	if err := m.applyLocked(ctx); err != nil {
+		return &rule, err
+	}
+	return &rule, nil
+}
+
+// RemovePathRule removes a path-scoped IP rule by ID and rebuilds main.conf.
+func (m *Manager) RemovePathRule(ctx context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	lists, err := m.store.GetWAFIPLists(ctx)
+	if err != nil {
+		return err
+	}
+	idx := -1
+	for i, r := range lists.PathRules {
+		if r.ID == id {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return ErrSourceNotFound
+	}
+	ruleID := lists.PathRules[idx].RuleID
+	lists.PathRules = append(lists.PathRules[:idx], lists.PathRules[idx+1:]...)
+	if err := m.store.SetWAFIPLists(ctx, lists); err != nil {
+		return err
+	}
+	_ = os.Remove(m.pathFile(ruleID))
+	return m.applyLocked(ctx)
+}
+
+// RefreshPathRules re-downloads all path rule IP lists and rebuilds main.conf.
+func (m *Manager) RefreshPathRules(ctx context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	lists, err := m.store.GetWAFIPLists(ctx)
+	if err != nil {
+		return err
+	}
+	log := logging.New()
+	for i := range lists.PathRules {
+		r := &lists.PathRules[i]
+		r.LastTry = time.Now().Unix()
+		fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+		entries, ferr := m.fetcher.Fetch(fctx, r.URL)
+		cancel()
+		if ferr == nil {
+			ferr = writeAtomic(m.pathFile(r.RuleID), []byte(strings.Join(entries, "\n")+"\n"))
+		}
+		if ferr != nil {
+			r.LastError = ferr.Error()
+			log.Warn().Str("url", r.URL).Str("error", r.LastError).Msg("waf path rule refresh failed")
+			continue
+		}
+		r.LastError = ""
+		r.LastOK = r.LastTry
+		r.Entries = len(entries)
+	}
+	if err := m.store.SetWAFIPLists(ctx, lists); err != nil {
+		return err
+	}
+	return m.applyLocked(ctx)
 }
 
 // writeAtomic writes via a temporary file and a rename, so a reader (the engine

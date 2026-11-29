@@ -97,7 +97,7 @@ func (m *Manager) AddSource(ctx context.Context, kind, rawURL, clientIP string) 
 }
 
 // RemoveSource removes a list URL and its downloaded file.
-func (m *Manager) RemoveSource(ctx context.Context, kind, id string) error {
+func (m *Manager) RemoveSource(ctx context.Context, kind, id, clientIP string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -119,6 +119,19 @@ func (m *Manager) RemoveSource(ctx context.Context, kind, id string) error {
 	if idx < 0 {
 		return ErrSourceNotFound
 	}
+
+	// If removing from whitelist and clientIP is in that source, check if blocklist would block them
+	if kind == KindAllow && clientIP != "" {
+		b, _ := os.ReadFile(m.srcPath(kind, id))
+		removing := strings.Split(string(b), "\n")
+		if Contains(removing, clientIP) {
+			blocked, _ := m.mergedEntries(lists.Block, KindBlock)
+			if Contains(blocked, clientIP) {
+				return ErrWouldLockOut
+			}
+		}
+	}
+
 	*sources = append((*sources)[:idx], (*sources)[idx+1:]...)
 	if err := m.store.SetWAFIPLists(ctx, lists); err != nil {
 		return err

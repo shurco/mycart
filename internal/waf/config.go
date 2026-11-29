@@ -22,8 +22,14 @@ const (
 	ruleAllowIP   = 1000
 	ruleBlockIP   = 1001
 	ruleParanoia  = 1002
+	rulePathBase  = 1010 // 1010–1099 reserved for path-scoped IP rules
 	customRulesID = "1100000-1199999" // documented range for operator rules
 )
+
+// pathListFile returns the Coraza-relative path for a path rule's IP list file.
+func pathListFile(ruleID int) string {
+	return fmt.Sprintf("lists/path/%d.txt", ruleID)
+}
 
 // defaultCustomConfig seeds custom.conf the first time the WAF is set up.
 const defaultCustomConfig = `# Custom Coraza directives, loaded after the CRS setup and before the CRS rules.
@@ -49,7 +55,7 @@ const defaultCustomConfig = `# Custom Coraza directives, loaded after the CRS se
 // The order matters: the IP rules run in phase 1 ahead of the CRS, and the
 // allow rule switches the rule engine off for its transaction, which is what
 // makes the allow list win over both the block list and the CRS.
-func buildMain(s models.WAF, hasAllow, hasBlock bool) string {
+func buildMain(s models.WAF, hasAllow, hasBlock bool, pathRules []models.WAFPathRule) string {
 	s = s.Normalized()
 
 	engine := "DetectionOnly"
@@ -84,6 +90,14 @@ func buildMain(s models.WAF, hasAllow, hasBlock bool) string {
 	}
 	if hasBlock {
 		line(`SecRule REMOTE_ADDR "@ipMatchFromFile %s" "id:%d,phase:1,log,auditlog,deny,status:403,msg:'IP blocklist'"`, blockList, ruleBlockIP)
+	}
+	for _, r := range pathRules {
+		msg := r.Message
+		if msg == "" {
+			msg = fmt.Sprintf("Unauthorized IP accessing %s", r.Path)
+		}
+		line(`SecRule REQUEST_URI "@beginsWith %s" "id:%d,phase:1,deny,status:403,log,msg:'%s',chain"`, r.Path, r.RuleID, msg)
+		line(`    SecRule REMOTE_ADDR "!@ipMatchFromFile %s"`, pathListFile(r.RuleID))
 	}
 	line("Include %s", setup)
 	line(`SecAction "id:%d,phase:1,pass,nolog,setvar:tx.blocking_paranoia_level=%d"`, ruleParanoia, s.Paranoia)

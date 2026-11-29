@@ -77,8 +77,24 @@ type WAFIPSource struct {
 	LastTry int64 `json:"last_try"`
 }
 
-// WAFIPLists holds the allow and block list sources.
+// WAFPathRule restricts a URL prefix to a downloaded IP allowlist.
+// Anyone not in the list who requests a URL under Path gets a 403.
+type WAFPathRule struct {
+	ID        string `json:"id"`
+	Path      string `json:"path"`
+	URL       string `json:"url"`
+	Entries   int    `json:"entries"`
+	LastOK    int64  `json:"last_ok"`
+	LastError string `json:"last_error,omitempty"`
+	LastTry   int64  `json:"last_try"`
+	// RuleID is the Coraza SecRule id assigned at creation (1010–1099).
+	RuleID  int    `json:"rule_id"`
+	Message string `json:"msg,omitempty"`
+}
+
+// WAFIPLists holds the allow and block list sources and path-scoped IP rules.
 type WAFIPLists struct {
-	Allow []WAFIPSource `json:"allow"`
-	Block []WAFIPSource `json:"block"`
+	Allow     []WAFIPSource `json:"allow"`
+	Block     []WAFIPSource `json:"block"`
+	PathRules []WAFPathRule `json:"path_rules,omitempty"`
 }

@@ -7,8 +7,12 @@
   // Reactive translation function
   let t = $derived($translate)
 
+  interface Props {
+    onclose?: () => void
+  }
+  let { onclose }: Props = $props()
+
   interface WafSettings {
-    enabled: boolean
     mode: string
     crs: string
     paranoia: number
@@ -16,16 +20,11 @@
   }
 
   interface WafStatus {
-    active: boolean
-    error?: string
-    loaded_at: number
     crs_version: string
     crs_lts_version: string
-    disabled_by_env: boolean
   }
 
   // Selects and inputs bind strings; the numbers are converted on save.
-  let enabled = $state(false)
   let mode = $state('detection')
   let crs = $state('latest')
   let paranoia = $state('1')
@@ -48,7 +47,6 @@
 
   onMount(async () => {
     const s = await loadSettings<Partial<WafSettings>>('waf', {})
-    enabled = !!s.enabled
     mode = s.mode || 'detection'
     crs = s.crs || 'latest'
     paranoia = String(s.paranoia || 1)
@@ -66,13 +64,13 @@
     }
 
     await saveSettings<WafSettings>('waf', {
-      enabled,
       mode,
       crs,
       paranoia: Number(paranoia),
       refresh_hours: hours
     })
     await loadStatus()
+    onclose?.()
   }
 </script>
 
@@ -86,22 +84,6 @@
     }}
     class="max-w-2xl space-y-4"
   >
-    {#if status?.disabled_by_env}
-      <div class="notice notice-warning">{t('waf.disabledByEnv')}</div>
-    {:else if status?.error}
-      <div class="notice notice-danger">{t('waf.loadError')}: {status.error}</div>
-    {:else if status?.active}
-      <div class="notice notice-info">{t('waf.active')}</div>
-    {/if}
-
-    <div class="flex items-center justify-between gap-4">
-      <div>
-        <h3>{t('waf.enabled')}</h3>
-        <p class="text-gray-500">{t('waf.enabledDesc')}</p>
-      </div>
-      <FormToggle id="waf-enabled" bind:value={enabled} />
-    </div>
-
     <FormSelect id="waf-mode" title={t('waf.mode')} options={modeOptions} bind:value={mode} />
     {#if mode === 'block'}
       <div class="notice notice-warning">{t('waf.blockWarning')}</div>

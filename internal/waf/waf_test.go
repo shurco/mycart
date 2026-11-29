@@ -143,7 +143,7 @@ func TestValidateCustom(t *testing.T) {
 
 func TestBuildMain(t *testing.T) {
 	t.Parallel()
-	got := buildMain(models.WAF{Enabled: true, Mode: models.WAFModeBlock, CRS: models.WAFCRSLTS, Paranoia: 2}, true, true)
+	got := buildMain(models.WAF{Enabled: true, Mode: models.WAFModeBlock, CRS: models.WAFCRSLTS, Paranoia: 2}, true, true, nil)
 	for _, want := range []string{
 		"SecRuleEngine On", "@owasp_crs_lts/*.conf", "@crs-setup-lts.conf.example",
 		"SecAuditLog /dev/stderr", "SecAuditLogParts ABFHZ", "ctl:ruleEngine=Off", "blocking_paranoia_level=2",
@@ -155,7 +155,7 @@ func TestBuildMain(t *testing.T) {
 	if strings.Index(got, "ctl:ruleEngine=Off") > strings.Index(got, "@owasp_crs_lts") {
 		t.Error("allow rule must come before the CRS")
 	}
-	off := buildMain(models.WAF{}, false, false)
+	off := buildMain(models.WAF{}, false, false, nil)
 	if !strings.Contains(off, "DetectionOnly") || strings.Contains(off, "ipMatchFromFile") {
 		t.Errorf("unexpected defaults:\n%s", off)
 	}
@@ -272,8 +272,11 @@ func TestConfigPathNeverInspected(t *testing.T) {
 	if err := m.Apply(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := get(t, app, ConfigPath+"?"+attack[2:], ""); got != 200 {
-		t.Errorf("config path inspected: %d", got)
+	paths := []string{SettingsPrefix, SettingsPrefix + "/config", SettingsPrefix + "/iplists", SettingsPrefix + "/pathrules"}
+	for _, path := range paths {
+		if got := get(t, app, path+"?"+attack[2:], ""); got != 200 {
+			t.Errorf("%s inspected: %d", path, got)
+		}
 	}
 }
 
@@ -319,13 +322,13 @@ func TestIPListsAllowOverridesBlock(t *testing.T) {
 
 	// Removing the block source unblocks.
 	lists, _ := m.IPLists(ctx)
-	if err := m.RemoveSource(ctx, KindBlock, lists.Block[0].ID); err != nil {
+	if err := m.RemoveSource(ctx, KindBlock, lists.Block[0].ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := get(t, app, "/?q=hi", "10.2.2.2"); got != 200 {
 		t.Errorf("after removal: %d", got)
 	}
-	if err := m.RemoveSource(ctx, KindBlock, "nope"); !errors.Is(err, ErrSourceNotFound) {
+	if err := m.RemoveSource(ctx, KindBlock, "nope", ""); !errors.Is(err, ErrSourceNotFound) {
 		t.Errorf("want ErrSourceNotFound, got %v", err)
 	}
 }
@@ -429,6 +432,34 @@ func TestRefreshKeepsOldFileOnFailure(t *testing.T) {
 	}
 	if err := m.Refresh(ctx, "bogus", false); !errors.Is(err, ErrInvalidKind) {
 		t.Errorf("kind: %v", err)
+	}
+}
+
+func TestReview(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newManager(t, models.WAF{Enabled: true, Mode: models.WAFModeBlock})
+	if err := m.Apply(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	d, err := m.Review(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.Status.Active {
+		t.Error("review: status.Active should be true")
+	}
+	if !strings.Contains(d.MainConf, "SecRuleEngine On") {
+		t.Errorf("main_conf missing SecRuleEngine On: %s", d.MainConf)
+	}
+	if d.Settings.Mode != models.WAFModeBlock {
+		t.Errorf("settings.mode: %q", d.Settings.Mode)
+	}
+	if d.IPLists == nil {
+		t.Error("ip_lists should not be nil")
+	}
+	// No sources added, so list files are empty.
+	if d.AllowListContent != "" {
+		t.Errorf("allow_list_content should be empty: %q", d.AllowListContent)
 	}
 }
 

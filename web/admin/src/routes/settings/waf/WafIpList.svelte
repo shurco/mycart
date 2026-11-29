@@ -23,6 +23,7 @@
 
   interface Props {
     kind: 'allow' | 'block'
+    onclose?: () => void
   }
 
   let { kind }: Props = $props()

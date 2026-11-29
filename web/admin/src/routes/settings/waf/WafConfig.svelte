@@ -1,11 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { FormButton, FormTextarea, PageState } from '$lib/components'
-  import { apiPut, handleApiCall, loadData } from '$lib/utils'
+  import { apiPut, loadData, showMessage } from '$lib/utils'
   import { translate } from '$lib/i18n'
 
   // Reactive translation function
   let t = $derived($translate)
+
+  interface Props {
+    onclose?: () => void
+  }
+  let { onclose }: Props = $props()
 
   let config = $state('')
   let loading = $state(true)
@@ -19,7 +24,13 @@
   async function handleSubmit() {
     // A rejected file is reported by the API with the engine's own message and
     // nothing is saved, so the text stays in the box to be fixed.
-    await handleApiCall(() => apiPut('/api/_/settings/waf/config', { config }), t('waf.configSaved'))
+    const res = await apiPut('/api/_/settings/waf/config', { config })
+    if (res.success) {
+      showMessage(t('waf.configSaved'), 'connextSuccess')
+      onclose?.()
+    } else {
+      showMessage(res.message || t('common.failedToSaveData'), 'connextError')
+    }
   }
 </script>
 

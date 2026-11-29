@@ -33,6 +33,7 @@ func wafApp(t *testing.T) (*fiber.App, string) {
 	s.Post("/waf/iplists/refresh", RefreshWAFIPLists)
 	s.Post("/waf/iplists/:kind", AddWAFIPSource)
 	s.Delete("/waf/iplists/:kind/:id", DeleteWAFIPSource)
+	s.Get("/waf/review", WAFReview)
 	s.Get("/:setting_key", GetSetting)
 	s.Patch("/:setting_key", UpdateSetting)
 	return app, cookie
@@ -159,6 +160,63 @@ func TestWAF_IPLists(t *testing.T) {
 	do(t, app, cookie, http.MethodDelete, "/api/_/settings/waf/iplists/block/nope", "", http.StatusNotFound)
 	do(t, app, cookie, http.MethodDelete, "/api/_/settings/waf/iplists/zzz/"+id, "", http.StatusBadRequest)
 	do(t, app, cookie, http.MethodDelete, "/api/_/settings/waf/iplists/block/"+id, "", http.StatusOK)
+}
+
+func TestWAFBlocksAttackAndLogs(t *testing.T) {
+	adminApp, cookie := wafApp(t)
+
+	// Enable WAF in block mode via the admin API.
+	do(t, adminApp, cookie, http.MethodPatch, "/api/_/settings/waf",
+		`{"enabled":true,"mode":"block","crs":"latest","paranoia":1,"refresh_hours":24}`, http.StatusOK)
+
+	// Build a minimal app with the WAF middleware to test actual request blocking.
+	m := waf.Default()
+	if m == nil {
+		t.Fatal("waf manager not set")
+	}
+	trafficApp := fiber.New()
+	trafficApp.Use(m.Middleware())
+	trafficApp.All("/*", func(c fiber.Ctx) error { return c.SendString("ok") })
+
+	// Harmless request must pass.
+	req := httptest.NewRequest(http.MethodGet, "/?q=hello", nil)
+	resp, err := trafficApp.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("harmless request: got %d, want 200", resp.StatusCode)
+	}
+
+	// SQL injection attack must be blocked.
+	req = httptest.NewRequest(http.MethodGet, "/?id=1%27%20OR%201%3D1--", nil)
+	resp, err = trafficApp.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("attack not blocked: got %d, want 403", resp.StatusCode)
+	}
+
+	// Status must show active, no load error.
+	st := do(t, adminApp, cookie, http.MethodGet, "/api/_/settings/waf/status", "", http.StatusOK)
+	r, _ := st["result"].(map[string]any)
+	if r["active"] != true {
+		t.Errorf("status.active: %v", r["active"])
+	}
+	if r["error"] != nil && r["error"] != "" {
+		t.Errorf("status.error: %v", r["error"])
+	}
+
+	// Review must reflect block mode in generated main.conf.
+	rv := do(t, adminApp, cookie, http.MethodGet, "/api/_/settings/waf/review", "", http.StatusOK)
+	res, _ := rv["result"].(map[string]any)
+	mainConf, _ := res["main_conf"].(string)
+	if !strings.Contains(mainConf, "SecRuleEngine On") {
+		t.Errorf("review.main_conf missing SecRuleEngine On: %s", mainConf)
+	}
 }
 
 func TestWAFSettingsModelStored(t *testing.T) {
