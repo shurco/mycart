@@ -33,6 +33,21 @@ func ApiPrivateRoutes(c *fiber.App) {
 	settings.Delete("/branding/logo", handlers.DeleteBrandingLogo)
 	settings.Post("/branding/favicon", handlers.UploadBrandingFavicon)
 	settings.Delete("/branding/favicon", handlers.DeleteBrandingFavicon)
+	// The WAF has its own sub-resources and applies its settings on save, so its
+	// routes come before the generic key handlers too.
+	settings.Patch("/waf", handlers.UpdateWAFSettings)
+	settings.Get("/waf/status", handlers.WAFStatus)
+	settings.Get("/waf/review", handlers.WAFReview)
+	settings.Get("/waf/config", handlers.WAFConfig)
+	settings.Put("/waf/config", handlers.SaveWAFConfig)
+	settings.Get("/waf/iplists", handlers.WAFIPLists)
+	settings.Post("/waf/iplists/refresh", handlers.RefreshWAFIPLists)
+	settings.Post("/waf/iplists/:kind", handlers.AddWAFIPSource)
+	settings.Delete("/waf/iplists/:kind/:id", handlers.DeleteWAFIPSource)
+	settings.Get("/waf/pathrules", handlers.WAFPathRules)
+	settings.Post("/waf/pathrules", handlers.AddWAFPathRule)
+	settings.Delete("/waf/pathrules/:id", handlers.DeleteWAFPathRule)
+	settings.Post("/waf/pathrules/refresh", handlers.RefreshWAFPathRules)
 	settings.Get("/:setting_key", handlers.GetSetting)
 	settings.Patch("/:setting_key", handlers.UpdateSetting)
 

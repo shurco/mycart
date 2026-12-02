@@ -11,7 +11,7 @@ touching that subtree.
 
 ## 1. Orientation
 
-- **Language/runtime:** Go 1.26, SvelteKit (Svelte 5), TailwindCSS v4.
+- **Language/runtime:** Go 1.27, SvelteKit (Svelte 5), TailwindCSS v4.
 - **Database:** embedded SQLite via `modernc.org/sqlite` (pure Go, no CGO) by
   default, PostgreSQL via `github.com/jackc/pgx/v5` when the operator chooses it
   at install time. One query layer serves both — see

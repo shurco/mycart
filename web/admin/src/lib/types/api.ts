@@ -10,7 +10,7 @@ export interface ApiError {
   result?: any
 }
 
-export type RequestMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+export type RequestMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export interface RequestOptions extends RequestInit {
   credentials?: RequestCredentials

@@ -82,6 +82,7 @@
           path: `${base}/settings/webhook`,
           meta: { ico: 'webhook', title: () => t('settings.webhook') }
         },
+        { name: 'settingsWaf', path: `${base}/settings/waf`, meta: { ico: 'lock-closed', title: () => t('settings.waf') } },
         { name: 'settingsAccount', path: `${base}/settings/account`, meta: { ico: 'user', title: () => t('settings.customer') } },
         { name: 'settingsBranding', path: `${base}/settings/branding`, meta: { ico: 'pencil', title: () => t('settings.branding') } },
         { name: 'settingsSocials', path: `${base}/settings/socials`, meta: { ico: 'user-group', title: () => t('settings.social') } },
