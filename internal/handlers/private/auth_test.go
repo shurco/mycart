@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/shurco/mycart/internal/testutil"
@@ -55,7 +57,7 @@ func TestSignIn(t *testing.T) {
 	}
 }
 
-func TestSignIn_SetsCookie(t *testing.T) {
+func TestSignIn_ReturnsTokenPair(t *testing.T) {
 	app, _, cleanup := testutil.SetupTestApp(t)
 	defer cleanup()
 
@@ -68,8 +70,32 @@ func TestSignIn_SetsCookie(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
 	}
-	if cookie := resp.Header.Get("Set-Cookie"); cookie == "" {
-		t.Fatal("expected token cookie to be set")
+
+	// Refresh token in HttpOnly cookie; access token only in body.
+	var hasRefreshCookie bool
+	for _, c := range resp.Cookies() {
+		if c.Name == "token" && c.Value != "" && c.HttpOnly {
+			hasRefreshCookie = true
+		}
+	}
+	if !hasRefreshCookie {
+		t.Fatal("expected HttpOnly refresh cookie named 'token'")
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read response: %v", err)
+	}
+
+	bodyStr := string(body)
+	if !strings.Contains(bodyStr, `"access_token"`) {
+		t.Errorf("response missing access_token: %s", bodyStr)
+	}
+	if !strings.Contains(bodyStr, `"expires_at"`) {
+		t.Errorf("response missing expires_at: %s", bodyStr)
+	}
+	if strings.Contains(bodyStr, `"refresh_token"`) {
+		t.Errorf("refresh_token must not appear in body (it is in the HttpOnly cookie): %s", bodyStr)
 	}
 }
 

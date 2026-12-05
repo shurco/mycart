@@ -2,6 +2,7 @@
   import { FormUpload, SortableImage } from '$lib/components'
   import { loadData } from '$lib/utils/apiHelpers'
   import { showMessage } from '$lib/utils'
+  import { apiPost } from '$lib/utils/api'
   import type { Product } from '$lib/types/models'
   import { translate } from '$lib/i18n'
 
@@ -34,27 +35,15 @@
   // POSTs an image action, then refetches the product so positions and the
   // representative flag come back from the server.
   async function postImageAction(path: string, body: unknown, failedKey: string, successKey: string) {
-    try {
-      const res = await fetch(`/api/_/products/${productId}/${path}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) })
-      })
-
-      if (!res.ok) {
-        const data = await res.json()
-        showMessage(data.message || t(failedKey), 'connextError')
-        return
-      }
-
-      showMessage(t(successKey), 'connextSuccess')
-
-      const updatedProduct = await loadData<Product>(`/api/_/products/${productId}`, 'Failed to load product')
-      if (updatedProduct) {
-        images = updatedProduct.images || []
-      }
-    } catch (error) {
-      showMessage(t('common.networkError'), 'connextError')
+    const res = await apiPost(`/api/_/products/${productId}/${path}`, body)
+    if (!res.success) {
+      showMessage(res.message || t(failedKey), 'connextError')
+      return
+    }
+    showMessage(t(successKey), 'connextSuccess')
+    const updatedProduct = await loadData<Product>(`/api/_/products/${productId}`, 'Failed to load product')
+    if (updatedProduct) {
+      images = updatedProduct.images || []
     }
   }
 

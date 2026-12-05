@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
 	"github.com/shurco/mycart/internal/digitalfiles"
@@ -33,6 +34,7 @@ func cabinetApp() *fiber.App {
 	customer.Post("/signup", CustomerSignUp)
 	customer.Post("/signin", CustomerSignIn)
 	customer.Post("/signout", middleware.CustomerJWTProtected(), CustomerSignOut)
+	customer.Post("/refresh", CustomerRefresh)
 	customer.Get("/me", middleware.CustomerJWTProtected(), CustomerMe)
 	customer.Get("/purchases", middleware.CustomerJWTProtected(), CustomerPurchases)
 	customer.Get("/purchases/:file_id<len(15)>/download", middleware.CustomerJWTProtected(), CustomerDownload)
@@ -49,17 +51,24 @@ func enableCabinet(t *testing.T) {
 	}
 }
 
-// cabinetCookie returns the session cookie a sign-in response set.
-func cabinetCookie(t *testing.T, resp *http.Response) string {
+// cabinetBearer extracts the access_token from a sign-in response body and
+// returns it in "Bearer <token>" form for use with testutil.DoRequest.
+func cabinetBearer(t *testing.T, resp *http.Response) string {
 	t.Helper()
+	defer func() { _ = resp.Body.Close() }()
 
-	for _, c := range resp.Cookies() {
-		if c.Name == middleware.CookieCustomerToken && c.Value != "" {
-			return c.Name + "=" + c.Value
-		}
+	var payload struct {
+		Result struct {
+			AccessToken string `json:"access_token"`
+		} `json:"result"`
 	}
-	t.Fatalf("response carries no %s cookie", middleware.CookieCustomerToken)
-	return ""
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		t.Fatalf("decode signin response: %v", err)
+	}
+	if payload.Result.AccessToken == "" {
+		t.Fatal("signin response missing access_token")
+	}
+	return "Bearer " + payload.Result.AccessToken
 }
 
 // TestCustomerCabinetDisabled is the off switch: a shop that does not want a
@@ -137,15 +146,23 @@ func TestCustomerSignUpAndIn(t *testing.T) {
 
 	var cookie string
 
-	t.Run("signs in and sets the cabinet cookie", func(t *testing.T) {
+	t.Run("signs in, sets HttpOnly refresh cookie, returns access_token in body", func(t *testing.T) {
 		resp := testutil.DoRequest(t, app, http.MethodPost, "/api/customer/signin",
 			`{"email":"buyer@example.com","password":"Passw0rd!"}`, "")
-		testutil.AssertStatus(t, resp, http.StatusOK)
 
-		cookie = cabinetCookie(t, resp)
-		if want := middleware.CookieCustomerToken + "="; cookie[:len(want)] != want {
-			t.Errorf("cookie = %q", cookie)
+		testutil.AssertStatusCode(t, resp.StatusCode, http.StatusOK)
+
+		var hasRefreshCookie bool
+		for _, c := range resp.Cookies() {
+			if c.Name == middleware.CookieCustomerToken && c.Value != "" && c.HttpOnly {
+				hasRefreshCookie = true
+			}
 		}
+		if !hasRefreshCookie {
+			t.Fatal("expected HttpOnly refresh cookie")
+		}
+
+		cookie = cabinetBearer(t, resp)
 	})
 
 	t.Run("serves the signed-in customer", func(t *testing.T) {
@@ -206,9 +223,9 @@ func TestCustomerCabinetRejectsAnAdminSession(t *testing.T) {
 // (secret_image_1.png of the first product in their order).
 const cabinetFileID = "QLYUrC7p3XuXRFC"
 
-// signUpAndIn creates an account and returns its cabinet cookie. The two calls
-// are kept together because every test below needs both and the cabinet never
-// signs a new account in by itself.
+// signUpAndIn creates an account and returns a Bearer token for use with
+// testutil.DoRequest. The two calls are kept together because every test below
+// needs both and the cabinet never signs a new account in by itself.
 func signUpAndIn(t *testing.T, app *fiber.App, email, password string) string {
 	t.Helper()
 
@@ -218,9 +235,8 @@ func signUpAndIn(t *testing.T, app *fiber.App, email, password string) string {
 	testutil.AssertStatus(t, resp, http.StatusOK)
 
 	resp = testutil.DoRequest(t, app, http.MethodPost, "/api/customer/signin", body, "")
-	testutil.AssertStatus(t, resp, http.StatusOK)
-
-	return cabinetCookie(t, resp)
+	testutil.AssertStatusCode(t, resp.StatusCode, http.StatusOK)
+	return cabinetBearer(t, resp)
 }
 
 // digitalFileName returns the stored name of a digital file, which is the part
@@ -522,6 +538,108 @@ func TestCustomerDownload(t *testing.T) {
 			"/api/customer/purchases/"+orphan.ID+"/download", "", cookie)
 		testutil.AssertStatus(t, resp, http.StatusNotFound)
 	})
+}
+
+// TestCustomerSessionStoredWithRefreshExpiry verifies that the session row
+// written on sign-in has the refresh token's expiry (7 days), not the access
+// token's (15 minutes). Without this fix CustomerRefresh would fail for any
+// customer idle longer than 15 minutes.
+func TestCustomerSessionStoredWithRefreshExpiry(t *testing.T) {
+	cleanup := testutil.SetupTestDB(t)
+	defer cleanup()
+
+	enableCabinet(t)
+	app := cabinetApp()
+
+	email, password := "buyer-t5@example.com", "Passw0rd!"
+	resp := testutil.DoRequest(t, app, http.MethodPost, "/api/customer/signup",
+		fmt.Sprintf(`{"email":%q,"password":%q}`, email, password), "")
+	testutil.AssertStatus(t, resp, http.StatusOK)
+
+	resp = testutil.DoRequest(t, app, http.MethodPost, "/api/customer/signin",
+		fmt.Sprintf(`{"email":%q,"password":%q}`, email, password), "")
+	testutil.AssertStatusCode(t, resp.StatusCode, http.StatusOK)
+
+	// Extract session ID from the access token to look up the session row.
+	var body struct {
+		Result struct {
+			AccessToken string `json:"access_token"`
+		} `json:"result"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("decode signin body: %v", err)
+	}
+	_ = resp.Body.Close()
+
+	parsed, _, err := new(jwt.Parser).ParseUnverified(body.Result.AccessToken, jwt.MapClaims{})
+	if err != nil {
+		t.Fatalf("parse access token: %v", err)
+	}
+	claims := parsed.Claims.(jwt.MapClaims)
+	sessionID, _ := claims["jti"].(string)
+
+	var expires int64
+	err = queries.DB().SettingQueries.DB.QueryRowContext(t.Context(),
+		`SELECT expires FROM session WHERE key = ?`, sessionID).Scan(&expires)
+	if err != nil {
+		t.Fatalf("lookup session row: %v", err)
+	}
+
+	// Session must outlive the access token's 15-minute window by a wide margin.
+	minExpected := time.Now().Add(time.Hour).Unix()
+	if expires < minExpected {
+		t.Errorf("session expires at %d (in ~%d s), want at least 1 h out — was stored with access expiry instead of refresh expiry",
+			expires, expires-time.Now().Unix())
+	}
+}
+
+// TestCustomerRefreshBlockedAccount verifies that a blocked customer cannot
+// get a new access token even when the refresh cookie is still valid.
+func TestCustomerRefreshBlockedAccount(t *testing.T) {
+	cleanup := testutil.SetupTestDB(t)
+	defer cleanup()
+
+	enableCabinet(t)
+	app := cabinetApp()
+
+	email, password := "buyer-t6@example.com", "Passw0rd!"
+	resp := testutil.DoRequest(t, app, http.MethodPost, "/api/customer/signup",
+		fmt.Sprintf(`{"email":%q,"password":%q}`, email, password), "")
+	testutil.AssertStatus(t, resp, http.StatusOK)
+
+	resp = testutil.DoRequest(t, app, http.MethodPost, "/api/customer/signin",
+		fmt.Sprintf(`{"email":%q,"password":%q}`, email, password), "")
+	testutil.AssertStatusCode(t, resp.StatusCode, http.StatusOK)
+
+	// Grab the customer ID from the signup response isn't available here;
+	// look it up from the DB instead.
+	var customerID string
+	err := queries.DB().SettingQueries.DB.QueryRowContext(t.Context(),
+		`SELECT id FROM customer WHERE email = ?`, email).Scan(&customerID)
+	if err != nil {
+		t.Fatalf("lookup customer: %v", err)
+	}
+
+	// Extract the refresh cookie from sign-in.
+	var refreshCookie string
+	for _, c := range resp.Cookies() {
+		if c.Name == middleware.CookieCustomerToken {
+			refreshCookie = c.Name + "=" + c.Value
+		}
+	}
+	_ = resp.Body.Close()
+	if refreshCookie == "" {
+		t.Fatal("sign-in did not set refresh cookie")
+	}
+
+	// Block the customer account.
+	if err := queries.DB().SetCustomerActive(t.Context(), customerID, false); err != nil {
+		t.Fatalf("block customer: %v", err)
+	}
+
+	// Refresh must be rejected now that the account is blocked.
+	refreshResp := testutil.DoRequest(t, app, http.MethodPost, "/api/customer/refresh", "", refreshCookie)
+	testutil.AssertStatus(t, refreshResp, http.StatusBadRequest, http.StatusUnauthorized)
 }
 
 // readResponse consumes a response and returns its status and body. Reading
