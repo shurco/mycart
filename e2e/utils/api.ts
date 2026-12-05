@@ -317,6 +317,58 @@ export class AdminApi {
     return page.carts ?? []
   }
 
+  /**
+   * Enables the customer cabinet (account_enabled = true).
+   * Required before any customer signup/signin/purchase flow.
+   */
+  async enableCustomerAccount(): Promise<void> {
+    await this.request('/api/_/settings/account', 'PATCH', { enabled: true, expire_hours: 0 })
+  }
+
+  /**
+   * Uploads a digital file to a product.
+   * Returns the digital file record including its id.
+   */
+  async uploadDigital(
+    productId: string,
+    filename: string,
+    content: string
+  ): Promise<{ id: string; name: string; ext: string; orig_name: string }> {
+    const form = new FormData()
+    form.append('document', new Blob([content], { type: 'text/plain' }), filename)
+    const response = await fetch(apiURL(this.baseURL, `/api/_/products/${productId}/digital`), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${this.token}` },
+      body: form
+    })
+    const text = await response.text()
+    if (!response.ok) {
+      throw new Error(`uploadDigital failed: ${response.status} ${text}`)
+    }
+    const payload = text ? JSON.parse(text) : {}
+    return (payload.result ?? payload) as { id: string; name: string; ext: string; orig_name: string }
+  }
+
+  /**
+   * Signs up a customer account. Not rate-limited unlike sign-in.
+   * Silently ignores "email already registered" so tests are idempotent.
+   */
+  async signUpCustomer(email: string, password: string, name = 'E2E Buyer'): Promise<void> {
+    const response = await fetch(apiURL(this.baseURL, '/api/customer/signup'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, name })
+    })
+    if (!response.ok) {
+      const text = await response.text()
+      const payload = text ? JSON.parse(text) : {}
+      // "already registered" is fine: the test is re-running
+      if (!payload.message?.includes('already registered')) {
+        throw new Error(`signUpCustomer failed: ${response.status} ${text}`)
+      }
+    }
+  }
+
   /** Deletes what this session created. Best effort: it must not fail a test. */
   async dispose(): Promise<void> {
     for (const id of [...this.createdProducts].reverse()) {
