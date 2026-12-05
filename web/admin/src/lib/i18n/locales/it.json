@@ -567,6 +567,7 @@
     "pathRulesRefreshed": "Regole di percorso aggiornate",
     "pathRulesNoRules": "Nessuna regola di percorso aggiunta",
     "settingsDesc": "Ispeziona le richieste con l'OWASP Core Rule Set. Vedi",
-    "statusUpdated": "Stato firewall aggiornato"
+    "statusUpdated": "Stato firewall aggiornato",
+    "listErrorPrefix": "⚠"
   }
 }

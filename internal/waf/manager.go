@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -107,7 +108,11 @@ type Manager struct {
 // New returns a Manager keeping its files in dir.
 func New(dir string, store Store, fetcher *Fetcher) *Manager {
 	if fetcher == nil {
-		fetcher = NewFetcher(false)
+		f, err := NewFetcher(false)
+		if err != nil {
+			panic("waf: " + err.Error())
+		}
+		fetcher = f
 	}
 	return &Manager{dir: dir, store: store, fetcher: fetcher}
 }
@@ -424,6 +429,10 @@ func (m *Manager) AddPathRule(ctx context.Context, path, rawURL, msg, clientIP s
 	if err != nil {
 		return nil, err
 	}
+	// Validate before the lock so failures are cheap.
+	if err := validatePathRule(path, msg); err != nil {
+		return nil, fmt.Errorf("invalid path rule: %w", err)
+	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -432,9 +441,10 @@ func (m *Manager) AddPathRule(ctx context.Context, path, rawURL, msg, clientIP s
 	if err != nil {
 		return nil, err
 	}
-	id := SourceID(rawURL)
+	// Reject any duplicate URL regardless of path: same URL on different paths
+	// would produce identical SourceIDs and break RemovePathRule.
 	for _, r := range lists.PathRules {
-		if r.ID == id && r.Path == path {
+		if r.URL == rawURL {
 			return nil, ErrSourceExists
 		}
 	}
@@ -461,23 +471,30 @@ func (m *Manager) AddPathRule(ctx context.Context, path, rawURL, msg, clientIP s
 	for _, prefix := range adminPaths {
 		if strings.HasPrefix(path, prefix) || strings.HasPrefix(prefix, path) {
 			if clientIP != "" && !Contains(entries, clientIP) {
+				_ = os.Remove(m.pathFile(ruleID))
 				return nil, ErrPathLockOut
 			}
 			break
 		}
 	}
 
+	// Use the unique Coraza RuleID as the public identifier so RemovePathRule
+	// always targets the correct rule.
 	rule := models.WAFPathRule{
-		ID: id, Path: path, URL: rawURL, RuleID: ruleID, Message: msg,
+		ID: strconv.Itoa(ruleID), Path: strings.ToLower(path), URL: rawURL, RuleID: ruleID, Message: msg,
 		Entries: len(entries), LastOK: time.Now().Unix(), LastTry: time.Now().Unix(),
 	}
+	originalLists := *lists
 	lists.PathRules = append(lists.PathRules, rule)
 	if err := m.store.SetWAFIPLists(ctx, lists); err != nil {
 		_ = os.Remove(m.pathFile(ruleID))
 		return nil, err
 	}
 	if err := m.applyLocked(ctx); err != nil {
-		return &rule, err
+		// Roll back: the config could not compile, so the rule must not persist.
+		_ = os.Remove(m.pathFile(ruleID))
+		_ = m.store.SetWAFIPLists(ctx, &originalLists)
+		return nil, err
 	}
 	return &rule, nil
 }

@@ -1,6 +1,7 @@
 package waf
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -81,10 +82,11 @@ func buildMain(s models.WAF, hasAllow, hasBlock bool, pathRules []models.WAFPath
 	line("SecAuditEngine RelevantOnly")
 	line("SecAuditLogFormat JSON")
 	line("SecAuditLog /dev/stderr")
-	// Headers and the trailer, but not the request body (part I): the bodies of
-	// sign-in and payment requests carry passwords and card data, and a log is
-	// no place for them.
-	line("SecAuditLogParts ABFHZ")
+	// Parts kept: A (header), F (response headers), H (trailer), Z (boundary).
+	// Part B (request headers) is intentionally omitted: it contains Cookie and
+	// Authorization, which would write live session JWTs into the log on every
+	// rule hit, including all hits in the default detection mode.
+	line("SecAuditLogParts AFHZ")
 	if hasAllow {
 		line(`SecRule REMOTE_ADDR "@ipMatchFromFile %s" "id:%d,phase:1,nolog,pass,ctl:ruleEngine=Off"`, allowList, ruleAllowIP)
 	}
@@ -96,7 +98,12 @@ func buildMain(s models.WAF, hasAllow, hasBlock bool, pathRules []models.WAFPath
 		if msg == "" {
 			msg = fmt.Sprintf("Unauthorized IP accessing %s", r.Path)
 		}
-		line(`SecRule REQUEST_URI "@beginsWith %s" "id:%d,phase:1,deny,status:403,log,msg:'%s',chain"`, r.Path, r.RuleID, msg)
+		// Strip characters that would break or escape the generated directive.
+		// validatePathRule rejects these at AddPathRule time; this is defense-in-depth.
+		msg = strings.NewReplacer("\r", " ", "\n", " ", "'", "", "\\", "").Replace(msg)
+		// Match on the normalized path (lowercase, percent-decoded, no double-slashes)
+		// so that /API/_/ and //api/_/ cannot bypass a rule written for /api/_/.
+		line(`SecRule REQUEST_FILENAME "@beginsWith %s" "id:%d,phase:1,deny,status:403,log,msg:'%s',chain,t:lowercase,t:urlDecodeUni,t:normalizePath"`, strings.ToLower(r.Path), r.RuleID, msg)
 		line(`    SecRule REMOTE_ADDR "!@ipMatchFromFile %s"`, pathListFile(r.RuleID))
 	}
 	line("Include %s", setup)
@@ -119,6 +126,21 @@ var deniedDirectives = map[string]bool{
 	"sectmpdir":             true,
 	"secuploaddir":          true,
 	"secrulescript":         true,
+}
+
+// validatePathRule rejects path and msg values that would break or escape the
+// generated Coraza directive in buildMain.
+func validatePathRule(path, msg string) error {
+	if !strings.HasPrefix(path, "/") {
+		return errors.New("path must start with /")
+	}
+	if strings.ContainsAny(path, " \t\r\n\"'\\") {
+		return errors.New("path contains disallowed characters (space, tab, newline, quote, backslash)")
+	}
+	if strings.ContainsAny(msg, "\r\n'\\") {
+		return errors.New("message contains disallowed characters (newline, single-quote, backslash)")
+	}
+	return nil
 }
 
 // validateCustom refuses custom.conf content that uses a denied directive. It

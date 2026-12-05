@@ -567,6 +567,7 @@
     "pathRulesRefreshed": "Правілы шляхоў абноўлены",
     "pathRulesNoRules": "Правілы шляхоў не дададзены",
     "settingsDesc": "Правяраць запыты з дапамогай OWASP Core Rule Set. Гл.",
-    "statusUpdated": "Статус брандмаўэра абноўлены"
+    "statusUpdated": "Статус брандмаўэра абноўлены",
+    "listErrorPrefix": "⚠"
   }
 }

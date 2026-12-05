@@ -567,6 +567,7 @@
     "pathRulesRefreshed": "路径规则已刷新",
     "pathRulesNoRules": "未添加路径规则",
     "settingsDesc": "使用 OWASP Core Rule Set 检查请求。查看",
-    "statusUpdated": "防火墙状态已更新"
+    "statusUpdated": "防火墙状态已更新",
+    "listErrorPrefix": "⚠"
   }
 }

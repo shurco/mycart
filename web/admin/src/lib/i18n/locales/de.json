@@ -567,6 +567,7 @@
     "pathRulesRefreshed": "Pfadregeln aktualisiert",
     "pathRulesNoRules": "Keine Pfadregeln hinzugefügt",
     "settingsDesc": "Anfragen mit dem OWASP Core Rule Set prüfen. Siehe",
-    "statusUpdated": "Firewall-Status aktualisiert"
+    "statusUpdated": "Firewall-Status aktualisiert",
+    "listErrorPrefix": "⚠"
   }
 }

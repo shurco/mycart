@@ -105,7 +105,7 @@
 
     <!-- IP list sources -->
     <section>
-      <h2 class="mb-3 font-semibold">IP list sources</h2>
+      <h2 class="mb-3 font-semibold">{t('waf.reviewIPSources')}</h2>
       {#if data.ip_lists.allow.length > 0 || data.ip_lists.block.length > 0}
         <div class="space-y-3 text-sm">
           {#if data.ip_lists.allow.length > 0}
@@ -113,7 +113,7 @@
               <p class="font-medium text-gray-600 mb-1">{t('waf.allowListLabel')} ({data.status.allow_entries} {t('waf.entriesLabel')})</p>
               <div class="ml-4 space-y-1 text-xs text-gray-500">
                 {#each data.ip_lists.allow as src (src.id)}
-                  <p>{src.url} — {src.entries} entries{src.last_error ? ` ⚠ ${src.last_error}` : ''}</p>
+                  <p>{src.url} — {src.entries} {t('waf.entriesLabel')}{src.last_error ? ` ${t('waf.listErrorPrefix')} ${src.last_error}` : ''}</p>
                 {/each}
               </div>
             </div>
@@ -123,7 +123,7 @@
               <p class="font-medium text-gray-600 mb-1">{t('waf.blockListLabel')} ({data.status.block_entries} {t('waf.entriesLabel')})</p>
               <div class="ml-4 space-y-1 text-xs text-gray-500">
                 {#each data.ip_lists.block as src (src.id)}
-                  <p>{src.url} — {src.entries} entries{src.last_error ? ` ⚠ ${src.last_error}` : ''}</p>
+                  <p>{src.url} — {src.entries} {t('waf.entriesLabel')}{src.last_error ? ` ${t('waf.listErrorPrefix')} ${src.last_error}` : ''}</p>
                 {/each}
               </div>
             </div>

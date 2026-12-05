@@ -24,6 +24,7 @@
 
   interface WafStatus {
     active: boolean
+    error?: string
     crs_version: string
     crs_lts_version: string
     loaded_at: number
@@ -56,12 +57,14 @@
     if (!settings) return
     const newEnabled = !settings.enabled
     const res = await apiUpdate('/api/_/settings/waf', { ...settings, enabled: newEnabled })
+    // Always reload: a 422 means "saved, WAF failed to load" — the DB has the
+    // new value and the toggle must reflect it, not snap back.
+    await loadSettings()
+    reloadKey += 1
     if (res.success) {
-      settings.enabled = newEnabled
       showMessage(t('waf.statusUpdated'), 'connextSuccess')
-      reloadKey += 1
     } else {
-      showMessage(res.message || t('common.failedToUpdateStatus'), 'connextError')
+      showMessage(res.message || t('waf.loadError'), 'connextError')
     }
   }
 
@@ -97,10 +100,13 @@
             <h3>{t('waf.enabled')}</h3>
             <p class="text-sm text-gray-600">{t('waf.enabledToggleDesc')}</p>
           </div>
-          <FormToggle id="waf-enabled-toggle" value={settings.enabled} onchange={toggleEnabled} />
+          <FormToggle id="waf-enabled-toggle" value={status.active} onchange={toggleEnabled} />
         </div>
+        {#if status.error}
+          <p class="text-sm text-red-600">{status.error}</p>
+        {/if}
         <div class="space-y-1 text-sm">
-          <p><span class="text-gray-500">{t('waf.status')}:</span> {settings.enabled ? t('waf.statusEnabled') : t('waf.statusDisabled')}</p>
+          <p><span class="text-gray-500">{t('waf.status')}:</span> {status.active ? t('waf.statusEnabled') : t('waf.statusDisabled')}</p>
           <p><span class="text-gray-500">{t('waf.mode')}:</span> {settings.mode === 'block' ? t('waf.modeBlock') : t('waf.modeDetection')}</p>
           <p><span class="text-gray-500">{t('waf.ruleset')}:</span> {settings.crs === 'lts' ? `${t('waf.crsLts')} (${status.crs_lts_version})` : `${t('waf.crsLatest')} (${status.crs_version})`}</p>
           <p><span class="text-gray-500">{t('waf.paranoiaLevel')}:</span> {settings.paranoia}</p>

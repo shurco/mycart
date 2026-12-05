@@ -567,6 +567,7 @@
     "pathRulesRefreshed": "경로 규칙 새로고침됨",
     "pathRulesNoRules": "추가된 경로 규칙 없음",
     "settingsDesc": "OWASP Core Rule Set으로 요청을 검사합니다. 보기",
-    "statusUpdated": "방화벽 상태 업데이트됨"
+    "statusUpdated": "방화벽 상태 업데이트됨",
+    "listErrorPrefix": "⚠"
   }
 }

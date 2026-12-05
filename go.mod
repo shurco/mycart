@@ -3,7 +3,13 @@ module github.com/shurco/mycart
 go 1.27.0
 
 require (
+	github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.8.1
+	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.31.0
+	github.com/corazawaf/coraza-coreruleset/lts/v4 v4.25.2
+	github.com/corazawaf/coraza-coreruleset/plugins v0.1.0
+	github.com/corazawaf/coraza/v3 v3.8.1
 	github.com/go-ozzo/ozzo-validation/v4 v4.5.0
+	github.com/gofiber/contrib/v3/coraza v0.3.2
 	github.com/gofiber/contrib/v3/jwt v1.2.11
 	github.com/gofiber/contrib/v3/zerolog v1.1.12
 	github.com/gofiber/fiber/v3 v3.7.0
@@ -11,6 +17,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/gosimple/slug v1.15.0
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jcchavezs/mergefs v0.1.1
 	github.com/peterldowns/pgtestdb v0.1.1
 	github.com/peterldowns/pgtestdb/migrators/goosemigrator v0.1.1
 	github.com/pressly/goose/v3 v3.30.1
@@ -28,11 +35,6 @@ require (
 	github.com/KyleBanks/depth v1.2.1 // indirect
 	github.com/MicahParks/keyfunc/v2 v2.1.0 // indirect
 	github.com/asaskevich/govalidator v0.0.0-20230301143203-a9d515a09cc2 // indirect
-	github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.8.1 // indirect
-	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.31.0 // indirect
-	github.com/corazawaf/coraza-coreruleset/lts/v4 v4.25.2 // indirect
-	github.com/corazawaf/coraza-coreruleset/plugins v0.1.0 // indirect
-	github.com/corazawaf/coraza/v3 v3.8.1 // indirect
 	github.com/corazawaf/libinjection-go v0.3.7 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/go-openapi/jsonpointer v1.0.3 // indirect
@@ -47,7 +49,6 @@ require (
 	github.com/go-openapi/swag/yamlutils v0.29.2 // indirect
 	github.com/go-test/deep v1.1.1 // indirect
 	github.com/goccy/go-yaml v1.19.2 // indirect
-	github.com/gofiber/contrib/v3/coraza v0.3.2 // indirect
 	github.com/gofiber/schema v1.10.2 // indirect
 	github.com/gofiber/utils/v2 v2.6.5 // indirect
 	github.com/gosimple/unidecode v1.0.1 // indirect
@@ -55,7 +56,6 @@ require (
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.4 // indirect
-	github.com/jcchavezs/mergefs v0.1.1 // indirect
 	github.com/kaptinlin/jsonpointer v0.4.28 // indirect
 	github.com/kaptinlin/jsonschema v0.9.10 // indirect
 	github.com/klauspost/compress v1.20.5 // indirect

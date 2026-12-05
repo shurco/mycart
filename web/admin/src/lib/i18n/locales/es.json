@@ -567,6 +567,7 @@
     "pathRulesRefreshed": "Reglas de ruta actualizadas",
     "pathRulesNoRules": "No se agregaron reglas de ruta",
     "settingsDesc": "Inspeccionar solicitudes con el OWASP Core Rule Set. Ver",
-    "statusUpdated": "Estado del cortafuegos actualizado"
+    "statusUpdated": "Estado del cortafuegos actualizado",
+    "listErrorPrefix": "⚠"
   }
 }

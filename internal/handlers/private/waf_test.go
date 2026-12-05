@@ -21,7 +21,11 @@ func wafApp(t *testing.T) (*fiber.App, string) {
 	app, cookie, cleanup := testutil.SetupTestApp(t)
 	t.Cleanup(cleanup)
 
-	waf.SetDefault(waf.New(t.TempDir(), queries.DB(), waf.NewFetcher(true)))
+	f, err := waf.NewFetcher(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waf.SetDefault(waf.New(t.TempDir(), queries.DB(), f))
 	t.Cleanup(func() { waf.SetDefault(nil) })
 
 	s := app.Group("/api/_/settings")

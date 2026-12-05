@@ -145,43 +145,110 @@ func (m *Manager) RemoveSource(ctx context.Context, kind, id, clientIP string) e
 // keeps its previous file and only records the error, and the rebuild reloads
 // the engine only when the merged result actually changed. With force false only
 // sources whose interval has elapsed are fetched.
+//
+// Downloads happen outside the lock so that Apply, SaveConfig and the WAF
+// toggle are not blocked for the duration of potentially slow network fetches.
 func (m *Manager) Refresh(ctx context.Context, kind string, force bool) error {
 	if kind != "" && kind != KindAllow && kind != KindBlock {
 		return ErrInvalidKind
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
 
+	// Phase 1: snapshot what needs fetching (brief lock).
+	m.mu.Lock()
 	s, err := m.settings(ctx)
 	if err != nil {
+		m.mu.Unlock()
 		return err
 	}
 	lists, err := m.store.GetWAFIPLists(ctx)
 	if err != nil {
+		m.mu.Unlock()
 		return err
 	}
 
+	type fetchJob struct {
+		kind string
+		url  string
+		id   string
+	}
+	var jobs []fetchJob
 	interval := time.Duration(s.RefreshHours) * time.Hour
 	now := time.Now()
-	log := logging.New()
-	touched := false
-
 	for _, k := range []string{KindAllow, KindBlock} {
 		if kind != "" && kind != k {
 			continue
 		}
 		sources, _ := listOf(lists, k)
-		for i := range *sources {
-			src := &(*sources)[i]
+		for _, src := range *sources {
 			if !force && now.Sub(time.Unix(src.LastTry, 0)) < interval {
 				continue
 			}
-			touched = true
-			m.fetchInto(ctx, k, src)
-			if src.LastError != "" {
-				log.Warn().Str("url", src.URL).Str("error", src.LastError).Msg("waf iplist refresh failed")
+			jobs = append(jobs, fetchJob{k, src.URL, src.ID})
+		}
+	}
+	m.mu.Unlock()
+
+	if len(jobs) == 0 {
+		return nil
+	}
+
+	// Phase 2: download without the lock.
+	type fetchResult struct {
+		kind    string
+		url     string
+		entries []string
+		err     error
+		lastTry int64
+	}
+	results := make([]fetchResult, len(jobs))
+	log := logging.New()
+	for i, j := range jobs {
+		fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+		entries, ferr := m.fetcher.Fetch(fctx, j.url)
+		cancel()
+		results[i] = fetchResult{j.kind, j.url, entries, ferr, time.Now().Unix()}
+		if ferr != nil {
+			log.Warn().Str("url", j.url).Err(ferr).Msg("waf iplist refresh failed")
+		}
+	}
+
+	// Phase 3: apply results (re-acquire lock).
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	// Re-read in case sources changed while downloading.
+	lists, err = m.store.GetWAFIPLists(ctx)
+	if err != nil {
+		return err
+	}
+
+	touched := false
+	for _, res := range results {
+		sources, _ := listOf(lists, res.kind)
+		idx := -1
+		for i, src := range *sources {
+			if src.URL == res.url {
+				idx = i
+				break
 			}
 		}
+		if idx < 0 {
+			continue // source removed while downloading
+		}
+		src := &(*sources)[idx]
+		src.LastTry = res.lastTry
+		if res.err == nil {
+			if err := writeAtomic(m.srcPath(res.kind, src.ID), []byte(strings.Join(res.entries, "\n")+"\n")); err != nil {
+				src.LastError = err.Error()
+			} else {
+				src.LastError = ""
+				src.LastOK = res.lastTry
+				src.Entries = len(res.entries)
+			}
+		} else {
+			src.LastError = res.err.Error()
+		}
+		touched = true
 	}
 	if !touched {
 		return nil

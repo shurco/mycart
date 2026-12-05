@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -31,8 +32,9 @@ func (f *fakeStore) GetWAFIPLists(context.Context) (*models.WAFIPLists, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out := models.WAFIPLists{
-		Allow: append([]models.WAFIPSource{}, f.lists.Allow...),
-		Block: append([]models.WAFIPSource{}, f.lists.Block...),
+		Allow:     append([]models.WAFIPSource{}, f.lists.Allow...),
+		Block:     append([]models.WAFIPSource{}, f.lists.Block...),
+		PathRules: append([]models.WAFPathRule{}, f.lists.PathRules...),
 	}
 	return &out, nil
 }
@@ -47,7 +49,11 @@ func (f *fakeStore) SetWAFIPLists(_ context.Context, l *models.WAFIPLists) error
 func newManager(t *testing.T, s models.WAF) (*Manager, *fakeStore, *fiber.App) {
 	t.Helper()
 	st := &fakeStore{waf: s}
-	m := New(t.TempDir(), st, NewFetcher(true))
+	f, err := NewFetcher(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := New(t.TempDir(), st, f)
 	app := fiber.New(fiber.Config{ProxyHeader: fiber.HeaderXForwardedFor, TrustProxy: true, TrustProxyConfig: fiber.TrustProxyConfig{Proxies: []string{"0.0.0.0"}, Loopback: true}})
 	app.Use(m.Middleware())
 	app.All("/*", func(c fiber.Ctx) error { return c.SendString("ok") })
@@ -146,7 +152,7 @@ func TestBuildMain(t *testing.T) {
 	got := buildMain(models.WAF{Enabled: true, Mode: models.WAFModeBlock, CRS: models.WAFCRSLTS, Paranoia: 2}, true, true, nil)
 	for _, want := range []string{
 		"SecRuleEngine On", "@owasp_crs_lts/*.conf", "@crs-setup-lts.conf.example",
-		"SecAuditLog /dev/stderr", "SecAuditLogParts ABFHZ", "ctl:ruleEngine=Off", "blocking_paranoia_level=2",
+		"SecAuditLog /dev/stderr", "SecAuditLogParts AFHZ", "ctl:ruleEngine=Off", "blocking_paranoia_level=2",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
@@ -466,10 +472,144 @@ func TestReview(t *testing.T) {
 func TestFetcherRefusesPrivateTargets(t *testing.T) {
 	t.Parallel()
 	srv := listServer(t, "1.1.1.1\n") // listens on loopback
-	if _, err := NewFetcher(false).Fetch(t.Context(), srv.URL); err == nil {
+	fp, err := NewFetcher(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fp.Fetch(t.Context(), srv.URL); err == nil {
 		t.Error("loopback target was fetched")
 	}
-	if _, err := NewFetcher(true).Fetch(t.Context(), srv.URL); err != nil {
+	fa, err := NewFetcher(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fa.Fetch(t.Context(), srv.URL); err != nil {
 		t.Errorf("allowPrivate: %v", err)
+	}
+}
+
+// --- Tests for PR #466 review fixes (should FAIL before the fixes land) ---
+
+func TestBuildMain_AuditLogParts(t *testing.T) {
+	t.Parallel()
+	got := buildMain(models.WAF{Enabled: true}, false, false, nil)
+	for _, line := range strings.Split(got, "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(line), "SecAuditLogParts") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && strings.ContainsRune(fields[1], 'B') {
+			t.Errorf("audit log parts include B (request headers contain Cookie/Authorization): %q", line)
+		}
+	}
+}
+
+func TestBuildMain_PathRuleNormalized(t *testing.T) {
+	t.Parallel()
+	rules := []models.WAFPathRule{{RuleID: 1010, Path: "/admin/", Message: "restricted"}}
+	got := buildMain(models.WAF{Enabled: true}, false, false, rules)
+	if strings.Contains(got, "REQUEST_URI") {
+		t.Error("path rule uses REQUEST_URI; want REQUEST_FILENAME with normalizing transforms")
+	}
+	if !strings.Contains(got, "REQUEST_FILENAME") {
+		t.Error("path rule should use REQUEST_FILENAME")
+	}
+	if !strings.Contains(got, "t:lowercase") {
+		t.Error("path rule should include t:lowercase transform")
+	}
+	if !strings.Contains(got, "t:normalizePath") {
+		t.Error("path rule should include t:normalizePath transform")
+	}
+}
+
+func TestBuildMain_PathRuleNoInjection(t *testing.T) {
+	t.Parallel()
+	rules := []models.WAFPathRule{{
+		RuleID:  1010,
+		Path:    "/api/",
+		Message: "bad\nSecRuleEngine Off",
+	}}
+	got := buildMain(models.WAF{Enabled: true}, false, false, rules)
+	for _, line := range strings.Split(got, "\n") {
+		if strings.TrimSpace(line) == "SecRuleEngine Off" {
+			t.Errorf("newline injection succeeded — standalone directive in generated config:\n%s", got)
+		}
+	}
+}
+
+func TestAddPathRule_RejectsDuplicateURL(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newManager(t, models.WAF{Enabled: true})
+	ctx := t.Context()
+	srv := listServer(t, "203.0.113.0/24\n")
+
+	if _, err := m.AddPathRule(ctx, "/admin/", srv.URL, "", "203.0.113.5"); err != nil {
+		t.Fatal(err)
+	}
+	// Same URL on a different path must be rejected.
+	if _, err := m.AddPathRule(ctx, "/docs/", srv.URL, "", "203.0.113.5"); !errors.Is(err, ErrSourceExists) {
+		t.Errorf("duplicate URL on different path: want ErrSourceExists, got %v", err)
+	}
+}
+
+func TestAddPathRule_RuleIDIsPublicID(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newManager(t, models.WAF{Enabled: true})
+	ctx := t.Context()
+	srv := listServer(t, "203.0.113.0/24\n")
+
+	rule, err := m.AddPathRule(ctx, "/admin/", srv.URL, "", "203.0.113.5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strconv.Itoa(rule.RuleID)
+	if rule.ID != want {
+		t.Errorf("path rule ID = %q, want strconv.Itoa(RuleID=%d) = %q", rule.ID, rule.RuleID, want)
+	}
+}
+
+func TestRemovePathRule_RemovesCorrectRule(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newManager(t, models.WAF{Enabled: true, Mode: models.WAFModeBlock})
+	ctx := t.Context()
+
+	srv1 := listServer(t, "203.0.113.0/24\n")
+	srv2 := listServer(t, "203.0.114.0/24\n")
+
+	r1, err := m.AddPathRule(ctx, "/admin/", srv1.URL, "", "203.0.113.5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2, err := m.AddPathRule(ctx, "/docs/", srv2.URL, "", "203.0.113.5")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := m.RemovePathRule(ctx, r1.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	lists, _ := m.IPLists(ctx)
+	if len(lists.PathRules) != 1 {
+		t.Fatalf("expected 1 path rule after removal, got %d: %+v", len(lists.PathRules), lists.PathRules)
+	}
+	if lists.PathRules[0].ID != r2.ID {
+		t.Errorf("wrong rule remaining: got ID %q, want %q", lists.PathRules[0].ID, r2.ID)
+	}
+}
+
+func TestPublicOnly_RejectsCGNAT(t *testing.T) {
+	t.Parallel()
+	// 100.100.100.200 is the Alibaba Cloud metadata address (in CGNAT 100.64.0.0/10).
+	if err := publicOnly("tcp", "100.100.100.200:80", nil); err == nil {
+		t.Error("CGNAT address 100.100.100.200 was not rejected")
+	}
+}
+
+func TestPublicOnly_RejectsNAT64(t *testing.T) {
+	t.Parallel()
+	// NAT64 prefix 64:ff9b::/96.
+	if err := publicOnly("tcp", "[64:ff9b::1]:80", nil); err == nil {
+		t.Error("NAT64 address 64:ff9b::1 was not rejected")
 	}
 }

@@ -567,6 +567,7 @@
     "pathRuleAdded": "Path rule added",
     "pathRuleRemoved": "Path rule removed",
     "pathRulesRefreshed": "Path rules refreshed",
-    "pathRulesNoRules": "No path rules added"
+    "pathRulesNoRules": "No path rules added",
+    "listErrorPrefix": "⚠"
   }
 }

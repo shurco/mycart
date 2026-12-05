@@ -567,6 +567,7 @@
     "pathRulesRefreshed": "Règles de chemin rafraîchies",
     "pathRulesNoRules": "Aucune règle de chemin ajoutée",
     "settingsDesc": "Inspecter les requêtes avec l'ensemble de règles OWASP Core. Voir",
-    "statusUpdated": "Statut du pare-feu mis à jour"
+    "statusUpdated": "Statut du pare-feu mis à jour",
+    "listErrorPrefix": "⚠"
   }
 }

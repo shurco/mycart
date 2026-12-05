@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/shurco/mycart/pkg/httpclient"
 )
@@ -146,17 +147,29 @@ type Fetcher struct {
 }
 
 // NewFetcher returns a Fetcher. Unless allowPrivate is set, it refuses to
-// connect to loopback, private, link-local and other non-public addresses: the
-// URL comes from the panel but the request is made by the server, so without the
-// check it would be a way to reach the server's own network. The check is made
-// on the address actually dialled, after DNS, and so also covers redirects.
-func NewFetcher(allowPrivate bool) *Fetcher {
+// connect to loopback, private, link-local, CGNAT, NAT64 and other non-public
+// addresses: the URL comes from the panel but the request is made by the server,
+// so without the check it would be a way to reach the server's own network. The
+// check is made on the address actually dialled, after DNS, and so also covers
+// redirects.
+func NewFetcher(allowPrivate bool) (*Fetcher, error) {
 	c := httpclient.NewWithTimeout(httpclient.DefaultTimeout)
-	if tr, ok := c.Transport.(*http.Transport); ok {
+	tr, ok := c.Transport.(*http.Transport)
+	if !ok {
+		if !allowPrivate {
+			// httpclient always returns *http.Transport; if that ever changes the
+			// SSRF guard would silently do nothing, so treat it as a hard error.
+			return nil, errors.New("waf: http client has unexpected transport type; SSRF guard cannot be installed")
+		}
+	} else {
 		// A proxy would be dialled instead of the target, defeating the check.
 		tr.Proxy = nil
 		if !allowPrivate {
-			d := &net.Dialer{Control: publicOnly}
+			d := &net.Dialer{
+				Timeout:   10 * time.Second,
+				KeepAlive: 30 * time.Second,
+				Control:   publicOnly,
+			}
 			tr.DialContext = d.DialContext
 		}
 	}
@@ -166,7 +179,16 @@ func NewFetcher(allowPrivate bool) *Fetcher {
 		}
 		return nil
 	}
-	return &Fetcher{client: c}
+	return &Fetcher{client: c}, nil
+}
+
+// blockedRanges are address ranges that are not reachable from the public
+// internet but that the standard library's IsPrivate / IsLoopback / etc. checks
+// do not cover.
+var blockedRanges = []netip.Prefix{
+	netip.MustParsePrefix("100.64.0.0/10"),  // CGNAT (RFC 6598) — includes e.g. Alibaba metadata 100.100.100.200
+	netip.MustParsePrefix("64:ff9b::/96"),   // NAT64 well-known prefix (RFC 6052)
+	netip.MustParsePrefix("64:ff9b:1::/48"), // NAT64 local-use prefix (RFC 8215)
 }
 
 // publicOnly is a net.Dialer Control hook that rejects non-public targets.
@@ -183,6 +205,11 @@ func publicOnly(_, address string, _ syscall.RawConn) error {
 	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
 		ip.IsMulticast() || ip.IsUnspecified() || ip.IsInterfaceLocalMulticast() {
 		return fmt.Errorf("refusing to connect to non-public address %s", ip)
+	}
+	for _, r := range blockedRanges {
+		if r.Contains(ip) {
+			return fmt.Errorf("refusing to connect to reserved address %s", ip)
+		}
 	}
 	return nil
 }
