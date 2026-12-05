@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
+  import { get } from 'svelte/store'
   import { goto } from '$app/navigation'
   import CabinetUnavailable from '$lib/components/CabinetUnavailable.svelte'
   import { apiGet, apiPost } from '$lib/utils/api'
   import { accessToken } from '$lib/stores/auth'
+  import { downloadBlob } from '$lib/utils/download'
   import { formatCurrency } from '$lib/utils/currency'
   import { handleNavigation } from '$lib/utils/navigation'
   import { translate, locale } from '$lib/i18n'
@@ -26,7 +28,17 @@
   // screen. A buyer whose sign-out failed is still signed in and still needs
   // the page in front of them — and the button, to try again.
   let signOutError = $state('')
+  let downloadError = $state('')
   let copiedTimer: ReturnType<typeof setTimeout> | undefined
+
+  async function handleDownload(fileId: string, filename: string) {
+    downloadError = ''
+    try {
+      await downloadBlob(`/api/customer/purchases/${fileId}/download`, filename, get(accessToken))
+    } catch {
+      downloadError = 'Download failed. Please try again.'
+    }
+  }
 
   onMount(async () => {
     const me = await apiGet<Customer>('/api/customer/me')
@@ -199,22 +211,20 @@
                         {#each item.files as file (file.id)}
                           <li class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-black/20 pt-3">
                             <span class="text-base tracking-wide break-all text-black">{file.orig_name}</span>
-                            <!--
-                              data-sveltekit-reload keeps SvelteKit's router out of
-                              this link: the href is not a page of the app, and the
-                              browser has to handle the response itself for the
-                              attachment to be saved instead of navigated to.
-                            -->
-                            <a
-                              href={`/api/customer/purchases/${file.id}/download`}
-                              data-sveltekit-reload
+                            <button
+                              onclick={() => handleDownload(file.id, file.orig_name)}
                               class="brutal-btn bg-green-500 px-6 py-2 text-sm text-white"
                             >
                               {t('account.download')}
-                            </a>
+                            </button>
                           </li>
                         {/each}
                       </ul>
+                      {#if downloadError}
+                        <p class="mt-3 border-4 border-black bg-white p-3 text-sm tracking-wide text-black">
+                          {downloadError}
+                        </p>
+                      {/if}
                     {/if}
 
                     {#if item.codes && item.codes.length > 0}

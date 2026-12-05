@@ -200,6 +200,50 @@ func TestDeleteRefreshTokensByUser(t *testing.T) {
 	}
 }
 
+func TestAddRefreshTokenSweepsExpired(t *testing.T) {
+	t.Parallel()
+	db, ctx := bootstrap(t)
+
+	now := time.Now().Unix()
+	expiredID := uuid.NewString()
+	userID := uuid.NewString()
+
+	// Insert an already-expired row directly (bypassing AddRefreshToken so the
+	// sweep we are about to test does not clean it up during setup).
+	_, err := db.SettingQueries.DB.ExecContext(ctx,
+		`INSERT INTO refresh_tokens (id, user_id, role, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`,
+		expiredID, userID, "admin", now-3600, now-7200)
+	if err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+
+	// A new AddRefreshToken call must sweep the expired row as a side effect.
+	newID := uuid.NewString()
+	if err := db.AddRefreshToken(ctx, newID, userID, "admin", now+3600); err != nil {
+		t.Fatalf("AddRefreshToken: %v", err)
+	}
+
+	// The expired row must be physically deleted (not just filtered by expiry).
+	var count int
+	err = db.SettingQueries.DB.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM refresh_tokens WHERE id = ?`, expiredID).Scan(&count)
+	if err != nil {
+		t.Fatalf("count expired row: %v", err)
+	}
+	if count != 0 {
+		t.Errorf("expired row still physically present after AddRefreshToken sweep: count=%d", count)
+	}
+
+	// The new row must be retrievable.
+	gotUserID, gotRole, err := db.GetRefreshToken(ctx, newID)
+	if err != nil {
+		t.Fatalf("new token not found: %v", err)
+	}
+	if gotUserID != userID || gotRole != "admin" {
+		t.Errorf("new token: got (%s, %s), want (%s, admin)", gotUserID, gotRole, userID)
+	}
+}
+
 func TestDeleteRefreshTokensByUser_RoleFilter(t *testing.T) {
 	db, ctx := bootstrap(t)
 

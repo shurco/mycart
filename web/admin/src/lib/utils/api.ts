@@ -44,7 +44,7 @@ async function handleRequest<T = any>(url: string, options: RequestOptions, isRe
       const refreshed = await attemptRefresh()
       if (refreshed) {
         done()
-        return handleRequest<T>(url, { ...options, headers: {} }, true)
+        return handleRequest<T>(url, options, true)
       }
       accessToken.set(null)
       return { success: false, message: 'Session expired' } as ApiResponse<T>
@@ -85,7 +85,20 @@ async function handleRequest<T = any>(url: string, options: RequestOptions, isRe
   }
 }
 
+// Shared in-flight refresh promise so parallel 401 retries do not each
+// attempt a rotation — only the first fires; the rest await the same result.
+let refreshPromise: Promise<boolean> | null = null
+
 async function attemptRefresh(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = doRefresh().finally(() => {
+      refreshPromise = null
+    })
+  }
+  return refreshPromise
+}
+
+async function doRefresh(): Promise<boolean> {
   try {
     const res = await fetch('/api/sign/refresh', {
       method: 'POST',

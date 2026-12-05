@@ -27,7 +27,7 @@ async function handleRequest<T = any>(url: string, options: RequestOptions, isRe
     if (response.status === 401 && !isRetry) {
       const refreshed = await attemptCustomerRefresh()
       if (refreshed) {
-        return handleRequest<T>(url, { ...options, headers: {} }, true)
+        return handleRequest<T>(url, options, true)
       }
       accessToken.set(null)
       return {
@@ -74,7 +74,18 @@ async function handleRequest<T = any>(url: string, options: RequestOptions, isRe
   }
 }
 
+let refreshPromise: Promise<boolean> | null = null
+
 async function attemptCustomerRefresh(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = doCustomerRefresh().finally(() => {
+      refreshPromise = null
+    })
+  }
+  return refreshPromise
+}
+
+async function doCustomerRefresh(): Promise<boolean> {
   try {
     const res = await fetch('/api/customer/refresh', {
       method: 'POST',

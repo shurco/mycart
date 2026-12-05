@@ -224,23 +224,22 @@ func issueCustomerSession(c fiber.Ctx, customerID string) error {
 
 	sessionID := uuid.NewString()
 
-	// Generate access (15 min) and refresh (7 days) tokens
-	accessToken, refreshToken, accessExp, refreshExp, err := jwtutil.GenerateTokenPair(
-		secret, sessionID, 15, 10080)
+	accessToken, refreshToken, accessExp, refreshExp, refreshID, err := jwtutil.GenerateTokenPair(
+		secret, sessionID, jwtutil.DefaultAccessMinutes, jwtutil.DefaultRefreshMinutes)
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}
 
-	// Add session record (for access token revocation)
+	// Add session record (for access token revocation). Stored with refreshExp
+	// so the row outlives the access token and CustomerRefresh can find it.
 	if err := db.AddSession(c.Context(),
-		sessionID, queries.SessionValue(queries.SessionRoleCustomer, customerID), accessExp); err != nil {
+		sessionID, queries.SessionValue(queries.SessionRoleCustomer, customerID), refreshExp); err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}
 
-	// Store refresh token
-	refreshID := sessionID + ":r:" + time.Now().Format("20060102150405")
+	// Store refresh token using the ID returned by GenerateTokenPair.
 	if err := db.AddRefreshToken(c.Context(), refreshID, sessionID, "customer", refreshExp); err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
@@ -342,25 +341,38 @@ func CustomerRefresh(c fiber.Ctx) error {
 		return webutil.StatusBadRequest(c, err.Error())
 	}
 
-	if err := db.DeleteRefreshToken(c.Context(), refreshID); err != nil {
+	// Validate the customer ID extracted from the session and check that the
+	// account still exists and has not been blocked since the token was issued.
+	if customerID == "" {
+		return webutil.StatusBadRequest(c, "invalid session")
+	}
+	customer, err := db.CustomerByID(c.Context(), customerID)
+	if err != nil {
+		if errors.Is(err, errors.ErrCustomerNotFound) {
+			return webutil.StatusBadRequest(c, wrongCustomerCredentials)
+		}
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}
+	if !customer.Active {
+		return webutil.StatusBadRequest(c, wrongCustomerCredentials)
+	}
 
-	newAccessToken, newRefreshToken, accessExp, refreshExp, err := jwtutil.GenerateTokenPair(
-		secret, sessionID, 15, 10080)
+	newAccessToken, newRefreshToken, accessExp, refreshExp, newRefreshID, err := jwtutil.GenerateTokenPair(
+		secret, sessionID, jwtutil.DefaultAccessMinutes, jwtutil.DefaultRefreshMinutes)
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}
 
-	if err := db.UpdateSession(c.Context(), sessionID, queries.SessionValue(queries.SessionRoleCustomer, customerID), accessExp); err != nil {
-		log.ErrorStack(err)
-		return webutil.StatusInternalServerError(c)
-	}
-
-	newRefreshID := sessionID + ":r:" + time.Now().Format("20060102150405")
-	if err := db.AddRefreshToken(c.Context(), newRefreshID, sessionID, "customer", refreshExp); err != nil {
+	if err := db.RotateRefreshToken(c.Context(),
+		refreshID, newRefreshID, sessionID,
+		queries.SessionValue(queries.SessionRoleCustomer, customerID), "customer",
+		refreshExp, refreshExp,
+	); err != nil {
+		if errors.Is(err, queries.ErrRefreshTokenConsumed) {
+			return webutil.StatusBadRequest(c, "refresh token not found or expired")
+		}
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}

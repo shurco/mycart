@@ -1,9 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { get } from 'svelte/store'
   import { DrawerFooter, DrawerHeader, FormInput, FormUpload, IconButton, PageState } from '$lib/components'
   import { loadData } from '$lib/utils/apiHelpers'
   import { apiPost, apiUpdate, apiDelete } from '$lib/utils/api'
   import { showMessage } from '$lib/utils'
+  import { accessToken } from '$lib/stores/auth'
+  import { downloadBlob } from '$lib/utils/download'
   import type { Product } from '$lib/types/models'
   import { translate } from '$lib/i18n'
 
@@ -45,6 +48,20 @@
     data: []
   })
   let loading = $state(true)
+  let downloadError = $state('')
+
+  async function handleDownload(fileId: string, origName: string | undefined, name: string, ext: string) {
+    downloadError = ''
+    try {
+      await downloadBlob(
+        `/api/_/products/${drawer.product.id}/digital/${fileId}/download`,
+        origName || `${name}.${ext}`,
+        get(accessToken)
+      )
+    } catch {
+      downloadError = 'Download failed.'
+    }
+  }
 
   onMount(async () => {
     await loadDigital()
@@ -159,14 +176,12 @@
           <div class="grid content-start">
             {#each digital.files as file, index (file.id)}
               <div class="relative mt-4 flex first:mt-0">
-                <a
-                  href={`/api/_/products/${drawer.product.id}/digital/${file.id}/download`}
-                  download={file.orig_name || `${file.name}.${file.ext}`}
+                <button
+                  onclick={() => handleDownload(file.id, file.orig_name, file.name, file.ext)}
                   class="rounded-lg bg-gray-200 px-3 py-3"
-                  rel="noopener noreferrer"
                 >
                   {file.orig_name || file.name}.{file.ext}
-                </a>
+                </button>
                 <div class="mt-3 ml-3">
                   <IconButton
                     ico="trash"
@@ -178,6 +193,9 @@
               </div>
             {/each}
           </div>
+        {/if}
+        {#if downloadError}
+          <p class="mt-2 text-sm text-red-600">{downloadError}</p>
         {/if}
         <FormUpload section="digital" productId={drawer.product.id} onadded={handleUpload} />
       </div>

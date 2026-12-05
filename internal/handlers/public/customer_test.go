@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
 	"github.com/shurco/mycart/internal/digitalfiles"
@@ -33,6 +34,7 @@ func cabinetApp() *fiber.App {
 	customer.Post("/signup", CustomerSignUp)
 	customer.Post("/signin", CustomerSignIn)
 	customer.Post("/signout", middleware.CustomerJWTProtected(), CustomerSignOut)
+	customer.Post("/refresh", CustomerRefresh)
 	customer.Get("/me", middleware.CustomerJWTProtected(), CustomerMe)
 	customer.Get("/purchases", middleware.CustomerJWTProtected(), CustomerPurchases)
 	customer.Get("/purchases/:file_id<len(15)>/download", middleware.CustomerJWTProtected(), CustomerDownload)
@@ -536,6 +538,108 @@ func TestCustomerDownload(t *testing.T) {
 			"/api/customer/purchases/"+orphan.ID+"/download", "", cookie)
 		testutil.AssertStatus(t, resp, http.StatusNotFound)
 	})
+}
+
+// TestCustomerSessionStoredWithRefreshExpiry verifies that the session row
+// written on sign-in has the refresh token's expiry (7 days), not the access
+// token's (15 minutes). Without this fix CustomerRefresh would fail for any
+// customer idle longer than 15 minutes.
+func TestCustomerSessionStoredWithRefreshExpiry(t *testing.T) {
+	cleanup := testutil.SetupTestDB(t)
+	defer cleanup()
+
+	enableCabinet(t)
+	app := cabinetApp()
+
+	email, password := "buyer-t5@example.com", "Passw0rd!"
+	resp := testutil.DoRequest(t, app, http.MethodPost, "/api/customer/signup",
+		fmt.Sprintf(`{"email":%q,"password":%q}`, email, password), "")
+	testutil.AssertStatus(t, resp, http.StatusOK)
+
+	resp = testutil.DoRequest(t, app, http.MethodPost, "/api/customer/signin",
+		fmt.Sprintf(`{"email":%q,"password":%q}`, email, password), "")
+	testutil.AssertStatusCode(t, resp.StatusCode, http.StatusOK)
+
+	// Extract session ID from the access token to look up the session row.
+	var body struct {
+		Result struct {
+			AccessToken string `json:"access_token"`
+		} `json:"result"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("decode signin body: %v", err)
+	}
+	_ = resp.Body.Close()
+
+	parsed, _, err := new(jwt.Parser).ParseUnverified(body.Result.AccessToken, jwt.MapClaims{})
+	if err != nil {
+		t.Fatalf("parse access token: %v", err)
+	}
+	claims := parsed.Claims.(jwt.MapClaims)
+	sessionID, _ := claims["jti"].(string)
+
+	var expires int64
+	err = queries.DB().SettingQueries.DB.QueryRowContext(t.Context(),
+		`SELECT expires FROM session WHERE key = ?`, sessionID).Scan(&expires)
+	if err != nil {
+		t.Fatalf("lookup session row: %v", err)
+	}
+
+	// Session must outlive the access token's 15-minute window by a wide margin.
+	minExpected := time.Now().Add(time.Hour).Unix()
+	if expires < minExpected {
+		t.Errorf("session expires at %d (in ~%d s), want at least 1 h out — was stored with access expiry instead of refresh expiry",
+			expires, expires-time.Now().Unix())
+	}
+}
+
+// TestCustomerRefreshBlockedAccount verifies that a blocked customer cannot
+// get a new access token even when the refresh cookie is still valid.
+func TestCustomerRefreshBlockedAccount(t *testing.T) {
+	cleanup := testutil.SetupTestDB(t)
+	defer cleanup()
+
+	enableCabinet(t)
+	app := cabinetApp()
+
+	email, password := "buyer-t6@example.com", "Passw0rd!"
+	resp := testutil.DoRequest(t, app, http.MethodPost, "/api/customer/signup",
+		fmt.Sprintf(`{"email":%q,"password":%q}`, email, password), "")
+	testutil.AssertStatus(t, resp, http.StatusOK)
+
+	resp = testutil.DoRequest(t, app, http.MethodPost, "/api/customer/signin",
+		fmt.Sprintf(`{"email":%q,"password":%q}`, email, password), "")
+	testutil.AssertStatusCode(t, resp.StatusCode, http.StatusOK)
+
+	// Grab the customer ID from the signup response isn't available here;
+	// look it up from the DB instead.
+	var customerID string
+	err := queries.DB().SettingQueries.DB.QueryRowContext(t.Context(),
+		`SELECT id FROM customer WHERE email = ?`, email).Scan(&customerID)
+	if err != nil {
+		t.Fatalf("lookup customer: %v", err)
+	}
+
+	// Extract the refresh cookie from sign-in.
+	var refreshCookie string
+	for _, c := range resp.Cookies() {
+		if c.Name == middleware.CookieCustomerToken {
+			refreshCookie = c.Name + "=" + c.Value
+		}
+	}
+	_ = resp.Body.Close()
+	if refreshCookie == "" {
+		t.Fatal("sign-in did not set refresh cookie")
+	}
+
+	// Block the customer account.
+	if err := queries.DB().SetCustomerActive(t.Context(), customerID, false); err != nil {
+		t.Fatalf("block customer: %v", err)
+	}
+
+	// Refresh must be rejected now that the account is blocked.
+	refreshResp := testutil.DoRequest(t, app, http.MethodPost, "/api/customer/refresh", "", refreshCookie)
+	testutil.AssertStatus(t, refreshResp, http.StatusBadRequest, http.StatusUnauthorized)
 }
 
 // readResponse consumes a response and returns its status and body. Reading
