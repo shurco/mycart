@@ -222,7 +222,11 @@ func DoRequest(t *testing.T, app *fiber.App, method, path, body, cookie string) 
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if cookie != "" {
-		req.Header.Set("Cookie", cookie)
+		if strings.HasPrefix(cookie, "Bearer ") {
+			req.Header.Set("Authorization", cookie)
+		} else {
+			req.Header.Set("Cookie", cookie)
+		}
 	}
 
 	resp, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})

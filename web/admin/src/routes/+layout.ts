@@ -1,30 +1,27 @@
 import { redirect } from '@sveltejs/kit'
 import { browser } from '$app/environment'
 import { base } from '$app/paths'
+import { get } from 'svelte/store'
+import { accessToken } from '$lib/stores/auth'
 import type { LayoutLoad } from './$types'
 
 export const load: LayoutLoad = async ({ url, fetch }) => {
   const pathname = url.pathname
 
-  // Allow signin and install pages without authentication
-  // pathname includes base path (e.g., /_/signin or /_/install)
-  // Check if pathname ends with these routes
   if (pathname.endsWith('/signin') || pathname.endsWith('/install')) {
     return {}
   }
 
-  // Only check authentication on client side where cookies are available
-  // On server side (SSR), backend middleware InstallCheck will handle redirects
   if (!browser) {
     return {}
   }
 
+  // Check install status before auth.
   try {
     const statusResponse = await fetch('/api/install/status', {
       method: 'GET',
       credentials: 'include'
     })
-
     if (statusResponse.ok) {
       const statusData = await statusResponse.json()
       if (!statusData?.result?.installed) {
@@ -32,75 +29,32 @@ export const load: LayoutLoad = async ({ url, fetch }) => {
       }
     }
   } catch (error) {
-    // If it's already a redirect, rethrow it
-    if (error && typeof error === 'object' && 'status' in error && error.status === 302) {
+    if (error && typeof error === 'object' && 'status' in error && (error as any).status === 302) {
       throw error
     }
   }
 
-  // Check if application is installed and user is authenticated
-  // Backend middleware InstallCheck redirects to /_/install if not installed
-  // We check here for client-side navigation to ensure proper redirects
-  let isAuthenticated = false
+  // If the in-memory access token is still present (same-tab navigation),
+  // skip the round-trip to the refresh endpoint.
+  if (get(accessToken)) {
+    return {}
+  }
 
+  // Page reload or first visit: attempt a silent token refresh. The browser
+  // attaches the HttpOnly refresh cookie automatically (credentials: include).
   try {
-    // Try version endpoint to check authentication
-    // If app is not installed, backend middleware should redirect this request
-    const versionResponse = await fetch('/api/_/version', {
-      method: 'GET',
+    const res = await fetch('/api/sign/refresh', {
+      method: 'POST',
       credentials: 'include'
     })
-
-    if (versionResponse.ok) {
-      const versionData = await versionResponse.json()
-      if (versionData?.success) {
-        isAuthenticated = true
+    if (res.ok) {
+      const data = await res.json()
+      if (data?.success && data?.result?.access_token) {
+        accessToken.set(data.result.access_token)
+        return {}
       }
-    } else if (versionResponse.status === 400 || versionResponse.status === 401 || versionResponse.status === 403) {
-      // 400 = missing/malformed token (app installed but not authenticated)
-      // 401/403 = unauthorized (app installed but not authenticated)
-      isAuthenticated = false
     }
-  } catch (error) {
-    // If it's already a redirect, rethrow it
-    if (error && typeof error === 'object' && 'status' in error && error.status === 302) {
-      throw error
-    }
-    // Network error or other issue - try products endpoint as fallback
-  }
+  } catch {}
 
-  // If not authenticated yet, try products endpoint
-  if (!isAuthenticated) {
-    try {
-      const productsResponse = await fetch('/api/_/products', {
-        method: 'GET',
-        credentials: 'include'
-      })
-
-      if (productsResponse.ok) {
-        isAuthenticated = true
-      } else if (
-        productsResponse.status === 400 ||
-        productsResponse.status === 401 ||
-        productsResponse.status === 403
-      ) {
-        // 400 = missing/malformed token (app installed but not authenticated)
-        // 401/403 = unauthorized (app installed but not authenticated)
-        throw redirect(302, `${base}/signin`)
-      }
-    } catch (error) {
-      // If it's already a redirect, rethrow it
-      if (error && typeof error === 'object' && 'status' in error && error.status === 302) {
-        throw error
-      }
-      // If products endpoint also fails, assume not authenticated
-      throw redirect(302, `${base}/signin`)
-    }
-  }
-
-  if (!isAuthenticated) {
-    throw redirect(302, `${base}/signin`)
-  }
-
-  return {}
+  throw redirect(302, `${base}/signin`)
 }

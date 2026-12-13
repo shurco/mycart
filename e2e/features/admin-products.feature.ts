@@ -1,7 +1,7 @@
 import { Page } from 'patchright'
 import { expect } from 'patchright/test'
 
-import { useAdminSession } from '../utils/admin-page'
+import { captureRotatedToken, useAdminSession } from '../utils/admin-page'
 
 /**
  * Feature Object for Admin Product Management
@@ -21,6 +21,8 @@ export class AdminProductsFeature {
     await this.page.goto('/_/products')
     // Wait for navigation to settle
     await this.page.waitForLoadState('networkidle')
+    // Capture the rotated refresh token so the next test can inject a valid one
+    await captureRotatedToken(this.page, this.baseURL)
   }
 
   async waitForPage() {
