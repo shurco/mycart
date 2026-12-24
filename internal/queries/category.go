@@ -6,6 +6,7 @@ import (
 
 	"github.com/shurco/mycart/internal/database"
 	"github.com/shurco/mycart/internal/models"
+	"github.com/shurco/mycart/pkg/security"
 )
 
 // CategoryQueries holds a dialect-aware database handle for category operations.
@@ -34,10 +35,10 @@ func (q *CategoryQueries) ListCategorySystems(ctx context.Context) ([]models.Cat
 
 // AddCategorySystem creates a new category system.
 func (q *CategoryQueries) AddCategorySystem(ctx context.Context, name string) (*models.CategorySystem, error) {
-	var id int64
-	err := q.DB.QueryRowContext(ctx,
-		`INSERT INTO category_system (name, is_shopify) VALUES (?, FALSE) RETURNING id`, name,
-	).Scan(&id)
+	id := security.RandomString()
+	_, err := q.DB.ExecContext(ctx,
+		`INSERT INTO category_system (id, name, is_shopify) VALUES (?, ?, FALSE)`, id, name,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +47,7 @@ func (q *CategoryQueries) AddCategorySystem(ctx context.Context, name string) (*
 
 // DeleteCategorySystem removes a category system (cascades to categories).
 // Returns false if the system is the Shopify system (protected).
-func (q *CategoryQueries) DeleteCategorySystem(ctx context.Context, id int64) (bool, error) {
+func (q *CategoryQueries) DeleteCategorySystem(ctx context.Context, id string) (bool, error) {
 	var isShopify bool
 	err := q.DB.QueryRowContext(ctx, `SELECT is_shopify FROM category_system WHERE id = ?`, id).Scan(&isShopify)
 	if err != nil {
@@ -83,9 +84,9 @@ func (q *CategoryQueries) ListSiteCustomCategorySystems(ctx context.Context) ([]
 	defer func() { _ = rows.Close() }()
 
 	var out []models.CategorySystemWithCategories
-	idx := map[int64]int{}
+	idx := map[string]int{}
 	for rows.Next() {
-		var sysID int64
+		var sysID string
 		var sysName string
 		var cat models.Category
 		if err := rows.Scan(&sysID, &sysName, &cat.ID, &cat.Name); err != nil {
@@ -103,7 +104,7 @@ func (q *CategoryQueries) ListSiteCustomCategorySystems(ctx context.Context) ([]
 }
 
 // ListCategories returns top-level categories (parent_id IS NULL) for a system.
-func (q *CategoryQueries) ListCategories(ctx context.Context, systemID int64) ([]models.Category, error) {
+func (q *CategoryQueries) ListCategories(ctx context.Context, systemID string) ([]models.Category, error) {
 	rows, err := q.DB.QueryContext(ctx,
 		`SELECT id, system_id, parent_id, name FROM category WHERE system_id = ? AND parent_id IS NULL ORDER BY name`,
 		systemID,
@@ -116,7 +117,7 @@ func (q *CategoryQueries) ListCategories(ctx context.Context, systemID int64) ([
 }
 
 // ListSubcategories returns immediate children of a category.
-func (q *CategoryQueries) ListSubcategories(ctx context.Context, parentID int64) ([]models.Category, error) {
+func (q *CategoryQueries) ListSubcategories(ctx context.Context, parentID string) ([]models.Category, error) {
 	rows, err := q.DB.QueryContext(ctx,
 		`SELECT id, system_id, parent_id, name FROM category WHERE parent_id = ? ORDER BY name`,
 		parentID,
@@ -129,12 +130,12 @@ func (q *CategoryQueries) ListSubcategories(ctx context.Context, parentID int64)
 }
 
 // AddCategory creates a new category node.
-func (q *CategoryQueries) AddCategory(ctx context.Context, systemID int64, parentID *int64, name string) (*models.Category, error) {
-	var id int64
-	err := q.DB.QueryRowContext(ctx,
-		`INSERT INTO category (system_id, parent_id, name) VALUES (?, ?, ?) RETURNING id`,
-		systemID, parentID, name,
-	).Scan(&id)
+func (q *CategoryQueries) AddCategory(ctx context.Context, systemID string, parentID *string, name string) (*models.Category, error) {
+	id := security.RandomString()
+	_, err := q.DB.ExecContext(ctx,
+		`INSERT INTO category (id, system_id, parent_id, name) VALUES (?, ?, ?, ?)`,
+		id, systemID, parentID, name,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +143,7 @@ func (q *CategoryQueries) AddCategory(ctx context.Context, systemID int64, paren
 }
 
 // DeleteCategory removes a category and cascades to its children.
-func (q *CategoryQueries) DeleteCategory(ctx context.Context, id int64) error {
+func (q *CategoryQueries) DeleteCategory(ctx context.Context, id string) error {
 	_, err := q.DB.ExecContext(ctx, `DELETE FROM category WHERE id = ?`, id)
 	return err
 }
@@ -151,12 +152,12 @@ func scanCategories(rows *sql.Rows) ([]models.Category, error) {
 	var cats []models.Category
 	for rows.Next() {
 		var c models.Category
-		var parentID sql.NullInt64
+		var parentID sql.NullString
 		if err := rows.Scan(&c.ID, &c.SystemID, &parentID, &c.Name); err != nil {
 			return nil, err
 		}
 		if parentID.Valid {
-			c.ParentID = &parentID.Int64
+			c.ParentID = &parentID.String
 		}
 		cats = append(cats, c)
 	}

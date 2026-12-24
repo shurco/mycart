@@ -210,7 +210,7 @@ func ExportProducts(c fiber.Ctx) error {
 	db := queries.DB()
 
 	// Get all products
-	products, err := db.ListProducts(c.Context(), true, 0, 0, "", "", nil, 0)
+	products, err := db.ListProducts(c.Context(), true, 0, 0, "", "", nil, "")
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)

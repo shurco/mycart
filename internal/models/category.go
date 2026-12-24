@@ -4,7 +4,7 @@ import validation "github.com/go-ozzo/ozzo-validation/v4"
 
 // CategorySystem is a named taxonomy (e.g. "Shopify Taxonomy" or a custom one).
 type CategorySystem struct {
-	ID        int64  `json:"id"`
+	ID        string `json:"id"`
 	Name      string `json:"name"`
 	IsShopify bool   `json:"is_shopify"`
 }
@@ -17,9 +17,9 @@ type CategorySystems struct {
 
 // Category is a node in a custom category hierarchy.
 type Category struct {
-	ID       int64      `json:"id"`
-	SystemID int64      `json:"system_id"`
-	ParentID *int64     `json:"parent_id,omitempty"`
+	ID       string     `json:"id"`
+	SystemID string     `json:"system_id"`
+	ParentID *string    `json:"parent_id,omitempty"`
 	Name     string     `json:"name"`
 	Children []Category `json:"children,omitempty"`
 }
@@ -32,7 +32,7 @@ type Categories struct {
 
 // CategorySystemWithCategories carries a system and its root categories for the public site.
 type CategorySystemWithCategories struct {
-	ID         int64      `json:"id"`
+	ID         string     `json:"id"`
 	Name       string     `json:"name"`
 	Categories []Category `json:"categories"`
 }
@@ -48,6 +48,6 @@ func (c CategorySystem) Validate() error {
 func (c Category) Validate() error {
 	return validation.ValidateStruct(&c,
 		validation.Field(&c.Name, validation.Required, validation.Length(1, 200)),
-		validation.Field(&c.SystemID, validation.Required, validation.Min(int64(1))),
+		validation.Field(&c.SystemID, validation.Required),
 	)
 }

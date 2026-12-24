@@ -61,8 +61,8 @@ export interface Product {
   attributes?: ProductAttribute[]
   category_id?: string
   category_path?: string
-  category_system_id?: number | null
-  custom_category_id?: number | null
+  category_system_id?: string | null
+  custom_category_id?: string | null
   digital?: {
     type: 'file' | 'data' | 'api' | ''
     filled?: boolean
@@ -269,15 +269,15 @@ export interface LetterContent {
 }
 
 export interface CategorySystem {
-  id: number
+  id: string
   name: string
   is_shopify: boolean
 }
 
 export interface Category {
-  id: number
-  system_id: number
-  parent_id?: number | null
+  id: string
+  system_id: string
+  parent_id?: string | null
   name: string
   children?: Category[]
 }

@@ -46,8 +46,8 @@ type Product struct {
 	Attributes   []ProductAttribute `json:"attributes,omitempty"`
 	CategoryID       string  `json:"category_id,omitempty"`
 	CategoryPath     string  `json:"category_path,omitempty"`
-	CategorySystemID *int64  `json:"category_system_id,omitempty"`
-	CustomCategoryID *int64  `json:"custom_category_id,omitempty"`
+	CategorySystemID *string `json:"category_system_id,omitempty"`
+	CustomCategoryID *string `json:"custom_category_id,omitempty"`
 	Digital      Digital          `json:"digital,omitempty"`
 	Active      bool             `json:"active"`
 	Seo         *Seo             `json:"seo,omitempty"`

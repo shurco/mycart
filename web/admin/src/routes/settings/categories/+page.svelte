@@ -31,7 +31,7 @@
     loading = false
   }
 
-  async function loadRootCategories(sysId: number) {
+  async function loadRootCategories(sysId: string) {
     const data = await loadData<{ categories: Category[] }>(`/api/_/category-systems/${sysId}/categories`)
     const cats = data?.categories ?? []
     // keep existing sub-state for categories that were already loaded
@@ -69,7 +69,7 @@
     await loadSystems()
   }
 
-  async function deleteSystem(id: number) {
+  async function deleteSystem(id: string) {
     await apiDelete(`/api/_/category-systems/${id}`)
     if (selectedSystem?.id === id) { selectedSystem = null; rootEntries = [] }
     await loadSystems()
@@ -98,7 +98,7 @@
     await loadSubs(entry)
   }
 
-  async function deleteSubcategory(entry: RootEntry, subId: number) {
+  async function deleteSubcategory(entry: RootEntry, subId: string) {
     await apiDelete(`/api/_/categories/${subId}`)
     entry.subs = entry.subs.filter((s) => s.id !== subId)
   }

@@ -6,13 +6,13 @@ export interface ProductAttribute {
 }
 
 export interface SiteCategory {
-  id: number
+  id: string
   name: string
-  system_id: number
+  system_id: string
 }
 
 export interface CategorySystemGroup {
-  id: number
+  id: string
   name: string
   categories: SiteCategory[]
 }

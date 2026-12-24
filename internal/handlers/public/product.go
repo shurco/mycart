@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -41,10 +40,7 @@ func Products(c fiber.Ctx) error {
 
 	categoryID := c.Query("category_path")
 
-	var customCatID int64
-	if s := c.Query("custom_cat_id"); s != "" {
-		customCatID, _ = strconv.ParseInt(s, 10, 64)
-	}
+	customCatID := c.Query("custom_cat_id")
 
 	var attrFilters [][2]string
 	for k, v := range c.Queries() {

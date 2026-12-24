@@ -97,7 +97,7 @@ func (q *ProductQueries) productDetailQuery(private bool) string {
 type productDetailRaw struct {
 	images, metadata, attributes, digitalType, seo, sku sql.NullString
 	categoryID, categoryPath                            sql.NullString
-	categorySystemID, customCategoryID                  sql.NullInt64
+	categorySystemID, customCategoryID                  sql.NullString
 	updated, quantity                                   sql.NullInt64
 	digitalFilled, hasVariants                          sql.NullBool
 }
@@ -148,19 +148,8 @@ func (r *productDetailRaw) decode(product *models.Product, private bool) error {
 		}
 	}
 
-	if r.attributes.Valid {
-		if err := json.Unmarshal([]byte(r.attributes.String), &product.Attributes); err != nil {
-			// Backward compat: old records stored bare handle strings.
-			// json.Unmarshal partially populates the slice on error; reset it first.
-			product.Attributes = nil
-			var handles []string
-			if err2 := json.Unmarshal([]byte(r.attributes.String), &handles); err2 != nil {
-				return err
-			}
-			for _, h := range handles {
-				product.Attributes = append(product.Attributes, models.ProductAttribute{Handle: h, Title: h})
-			}
-		}
+	if err := r.decodeAttributes(product); err != nil {
+		return err
 	}
 
 	if r.metadata.Valid {
@@ -193,11 +182,11 @@ func (r *productDetailRaw) decode(product *models.Product, private bool) error {
 	product.CategoryPath = r.categoryPath.String
 
 	if r.categorySystemID.Valid {
-		v := r.categorySystemID.Int64
+		v := r.categorySystemID.String
 		product.CategorySystemID = &v
 	}
 	if r.customCategoryID.Valid {
-		v := r.customCategoryID.Int64
+		v := r.customCategoryID.String
 		product.CustomCategoryID = &v
 	}
 
@@ -217,4 +206,23 @@ func (r *productDetailRaw) decodeDigital(product *models.Product, private bool) 
 			product.Digital.Filled = false
 		}
 	}
+}
+
+// decodeAttributes parses the nullable JSON attribute column into product.Attributes.
+// Backward compat: old records stored bare handle strings instead of objects.
+func (r *productDetailRaw) decodeAttributes(product *models.Product) error {
+	if !r.attributes.Valid {
+		return nil
+	}
+	if err := json.Unmarshal([]byte(r.attributes.String), &product.Attributes); err != nil {
+		product.Attributes = nil
+		var handles []string
+		if err2 := json.Unmarshal([]byte(r.attributes.String), &handles); err2 != nil {
+			return err
+		}
+		for _, h := range handles {
+			product.Attributes = append(product.Attributes, models.ProductAttribute{Handle: h, Title: h})
+		}
+	}
+	return nil
 }

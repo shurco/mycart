@@ -72,8 +72,8 @@ func TestSQLGolden(t *testing.T) {
 	// the test does not need fixtures — it needs each query to run.
 	ignoreErr(db.IsInstalled(ctx))
 	ignoreErr(db.GetSettingByKey(ctx, "site_name", "mail_letter_purchase"))
-	ignoreErr(db.ListProducts(ctx, true, 0, 0, "", "", nil, 0))
-	ignoreErr(db.ListProducts(ctx, false, 10, 0, "cart-id", "", nil, 0))
+	ignoreErr(db.ListProducts(ctx, true, 0, 0, "", "", nil, ""))
+	ignoreErr(db.ListProducts(ctx, false, 10, 0, "cart-id", "", nil, ""))
 	ignoreErr(db.Product(ctx, true, "golden-product-id"))
 	ignoreErr(db.Product(ctx, false, "golden-product-slug"))
 	ignoreErr(db.ProductImages(ctx, "golden-product-id"))

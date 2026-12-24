@@ -18,8 +18,8 @@ export interface ProductFormData {
   attributes: ProductAttribute[]
   category_id: string
   category_path: string
-  category_system_id: number | null
-  custom_category_id: number | null
+  category_system_id: string | null
+  custom_category_id: string | null
   digital: {
     type: '' | 'file' | 'data' | 'api'
   }
@@ -52,28 +52,35 @@ export function emptyProductForm(): ProductFormData {
   }
 }
 
+function parseAmountToString(amount: string | number | undefined): string {
+  const v = typeof amount === 'string' ? parseFloat(amount) : (amount || 0)
+  return (v / CENTS_PER_UNIT).toFixed(2)
+}
+
+function categoryDefaults(product: Product) {
+  return {
+    category_id: product.category_id || '',
+    category_path: product.category_path || '',
+    category_system_id: product.category_system_id ?? null,
+    custom_category_id: product.custom_category_id ?? null,
+  }
+}
+
 // Converts Product from API to form data format with price conversion
 export function convertProductToFormData(product: Product): ProductFormData {
-  const amountValue = typeof product.amount === 'string' ? parseFloat(product.amount) : (product.amount || 0)
-  const amountInUnits = amountValue / CENTS_PER_UNIT
-  const amountStr = amountInUnits.toFixed(2)
-
   return {
     name: product.name || '',
     slug: product.slug || '',
     brief: product.brief || '',
     description: product.description || '',
-    amount: amountStr,
+    amount: parseAmountToString(product.amount),
     quantity: String(product.quantity || 0),
     sku: product.sku || '',
     has_variants: product.has_variants || false,
-    active: product.active !== undefined ? product.active : true,
+    active: product.active ?? true,
     metadata: product.metadata || [],
     attributes: product.attributes || [],
-    category_id: product.category_id || '',
-    category_path: product.category_path || '',
-    category_system_id: product.category_system_id ?? null,
-    custom_category_id: product.custom_category_id ?? null,
+    ...categoryDefaults(product),
     digital: product.digital || { type: '' },
     options: product.options || [],
     variants: product.variants || []

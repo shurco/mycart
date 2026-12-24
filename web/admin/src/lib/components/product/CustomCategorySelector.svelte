@@ -5,8 +5,8 @@
   import type { Category } from '$lib/types/models'
 
   interface Props {
-    systemId: number
-    value: number | null
+    systemId: string
+    value: string | null
   }
 
   let { systemId, value = $bindable() }: Props = $props()
@@ -14,7 +14,7 @@
   let t = $derived($translate)
 
   // stack of drill levels: each entry is an array of categories at that depth
-  let stack = $state<{ cats: Category[]; parentId: number | null }[]>([])
+  let stack = $state<{ cats: Category[]; parentId: string | null }[]>([])
   let newName = $state('')
   let loading = $state(false)
 
@@ -22,19 +22,19 @@
   let currentLevel = $derived(stack.at(-1) ?? null)
 
   // breadcrumbs: one selected cat per level (the one that led us deeper)
-  let breadcrumbIds = $state<number[]>([])
+  let breadcrumbIds = $state<string[]>([])
 
   // find the name of a selected category by ID
-  function catName(id: number | null): string {
+  function catName(id: string | null): string {
     if (!id) return ''
     for (const level of stack) {
       const c = level.cats.find((c) => c.id === id)
       if (c) return c.name
     }
-    return String(id)
+    return id
   }
 
-  async function fetchLevel(parentId: number | null): Promise<Category[]> {
+  async function fetchLevel(parentId: string | null): Promise<Category[]> {
     if (parentId == null) {
       const data = await loadData<{ categories: Category[] }>(`/api/_/category-systems/${systemId}/categories`)
       return data?.categories ?? []
@@ -54,9 +54,9 @@
     loading = false
   }
 
-  async function restoreSelection(topCats: Category[], targetId: number) {
+  async function restoreSelection(topCats: Category[], targetId: string) {
     // BFS through levels to find the ancestor path
-    async function drill(cats: Category[], parentId: number | null): Promise<boolean> {
+    async function drill(cats: Category[], parentId: string | null): Promise<boolean> {
       for (const cat of cats) {
         if (cat.id === targetId) return true
         const subs = await fetchLevel(cat.id)

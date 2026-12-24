@@ -13,7 +13,7 @@ import (
 // ListProducts retrieves a list of products from the database.
 // If cartID is provided, it will also include digital products that were purchased in that cart.
 // attrFilters is a slice of [handle, value] pairs; only products matching all pairs are returned.
-func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, offset int, cartID, categoryID string, attrFilters [][2]string, customCatID int64, idList ...models.CartProduct) (*models.Products, error) {
+func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, offset int, cartID, categoryID string, attrFilters [][2]string, customCatID string, idList ...models.CartProduct) (*models.Products, error) {
 	currency, err := NewBase(q.DB).GetSettingByKey(ctx, "currency")
 	if err != nil {
 		return nil, err
@@ -190,7 +190,7 @@ func (q *ProductQueries) productListSelect(private bool) string {
 
 // productListFilter builds the WHERE clause of the product listing and the
 // parameters of its page query and of its count query.
-func productListFilter(d interface{ JSONArrayAttrFilter(string) string }, private bool, cartID, categoryID string, attrFilters [][2]string, customCatID int64, idList []models.CartProduct) (queryPublic, queryAddon string, params, countParams []any) {
+func productListFilter(d interface{ JSONArrayAttrFilter(string) string }, private bool, cartID, categoryID string, attrFilters [][2]string, customCatID string, idList []models.CartProduct) (queryPublic, queryAddon string, params, countParams []any) {
 	if !private {
 		queryPublic, params = publicProductFilter(cartID)
 		countParams = append(countParams, params...)
@@ -213,7 +213,7 @@ func productListFilter(d interface{ JSONArrayAttrFilter(string) string }, privat
 		countParams = append(countParams, f[0], f[1])
 	}
 
-	if customCatID > 0 {
+	if customCatID != "" {
 		queryAddon += "AND product.custom_category_id = ? "
 		params = append(params, customCatID)
 		countParams = append(countParams, customCatID)

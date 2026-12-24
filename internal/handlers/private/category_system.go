@@ -1,8 +1,6 @@
 package handlers
 
 import (
-	"strconv"
-
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/mycart/internal/models"
@@ -11,12 +9,12 @@ import (
 	"github.com/shurco/mycart/pkg/webutil"
 )
 
-func parseID(c fiber.Ctx, name string) (int64, error) {
-	n, err := strconv.ParseInt(c.Params(name), 10, 64)
-	if err != nil || n <= 0 {
-		return 0, fiber.ErrBadRequest
+func parseStringID(c fiber.Ctx, name string) (string, error) {
+	v := c.Params(name)
+	if v == "" {
+		return "", fiber.ErrBadRequest
 	}
-	return n, nil
+	return v, nil
 }
 
 // CategorySystems returns all category systems.
@@ -63,7 +61,7 @@ func DeleteCategorySystem(c fiber.Ctx) error {
 	db := queries.DB()
 	log := logging.New()
 
-	id, err := parseID(c, "system_id")
+	id, err := parseStringID(c, "system_id")
 	if err != nil {
 		return webutil.StatusBadRequest(c, "invalid system_id")
 	}
@@ -85,7 +83,7 @@ func ListCategories(c fiber.Ctx) error {
 	db := queries.DB()
 	log := logging.New()
 
-	id, err := parseID(c, "system_id")
+	id, err := parseStringID(c, "system_id")
 	if err != nil {
 		return webutil.StatusBadRequest(c, "invalid system_id")
 	}
@@ -107,7 +105,7 @@ func AddCategory(c fiber.Ctx) error {
 	db := queries.DB()
 	log := logging.New()
 
-	systemID, err := parseID(c, "system_id")
+	systemID, err := parseStringID(c, "system_id")
 	if err != nil {
 		return webutil.StatusBadRequest(c, "invalid system_id")
 	}
@@ -135,7 +133,7 @@ func ListSubcategories(c fiber.Ctx) error {
 	db := queries.DB()
 	log := logging.New()
 
-	id, err := parseID(c, "category_id")
+	id, err := parseStringID(c, "category_id")
 	if err != nil {
 		return webutil.StatusBadRequest(c, "invalid category_id")
 	}
@@ -157,7 +155,7 @@ func DeleteCategory(c fiber.Ctx) error {
 	db := queries.DB()
 	log := logging.New()
 
-	id, err := parseID(c, "category_id")
+	id, err := parseStringID(c, "category_id")
 	if err != nil {
 		return webutil.StatusBadRequest(c, "invalid category_id")
 	}

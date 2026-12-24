@@ -36,7 +36,7 @@
 
   // Custom category filter state
   let customCatGroups = $state<CategorySystemGroup[]>([])
-  let customCatFilter = $state<number | null>(null)
+  let customCatFilter = $state<string | null>(null)
 
   const CDN = 'https://cdn.jsdelivr.net/gh/nikescar/product-taxonomy@release/2026-08'
   const LOCALE_MAP: Record<string, string> = {
@@ -143,7 +143,7 @@
     loadProducts(1)
   }
 
-  function setCustomCatFilter(id: number) {
+  function setCustomCatFilter(id: string) {
     customCatFilter = customCatFilter === id ? null : id
     loadProducts(1)
   }
