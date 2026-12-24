@@ -115,12 +115,17 @@ export async function testDatabaseConnection(
   }
 }
 
-/** Signs in over HTTP and returns the session token. */
+export interface SignInResult {
+  accessToken: string
+  refreshToken: string
+}
+
+/** Signs in over HTTP and returns the access and refresh tokens. */
 export async function signIn(
   baseURL: string,
   email: string = ADMIN_EMAIL,
   password: string = ADMIN_PASSWORD
-): Promise<string> {
+): Promise<SignInResult> {
   const response = await fetch(apiURL(baseURL, '/api/sign/in'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -136,12 +141,17 @@ export async function signIn(
     throw new Error(`sign in failed: ${response.status} ${await response.text()}`)
   }
 
+  const payload = await response.json()
+  const accessToken = payload.result?.access_token ?? payload.access_token
+  if (!accessToken) {
+    throw new Error('sign in returned no access_token')
+  }
+
   const setCookie = response.headers.get('set-cookie') ?? ''
   const match = setCookie.match(/token=([^;]+)/)
-  if (!match) {
-    throw new Error('sign in returned no token cookie')
-  }
-  return match[1]
+  const refreshToken = match ? match[1] : ''
+
+  return { accessToken, refreshToken }
 }
 
 /**
@@ -156,6 +166,7 @@ const SESSION_FILE = path.resolve(__dirname, '..', '.auth', 'admin-session.json'
 interface StoredSession {
   baseURL: string
   token: string
+  refreshToken?: string
 }
 
 /** Drops a trailing slash, so `http://host:1/` and `http://host:1` match. */
@@ -164,29 +175,30 @@ function normalizeBaseURL(baseURL: string): string {
 }
 
 /** Records a session for the test workers to pick up. */
-export function saveSession(baseURL: string, token: string): void {
-  const session: StoredSession = { baseURL: normalizeBaseURL(baseURL), token }
+export function saveSession(baseURL: string, result: SignInResult): void {
+  const session: StoredSession = { baseURL: normalizeBaseURL(baseURL), token: result.accessToken, refreshToken: result.refreshToken }
   fs.mkdirSync(path.dirname(SESSION_FILE), { recursive: true })
   fs.writeFileSync(SESSION_FILE, JSON.stringify(session))
 }
 
 /** The recorded session, when one was recorded for this server. */
-function loadSession(baseURL: string): string | null {
+function loadSession(baseURL: string): SignInResult | null {
   try {
     const session = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8')) as StoredSession
-    return session.baseURL === normalizeBaseURL(baseURL) ? session.token : null
+    if (session.baseURL !== normalizeBaseURL(baseURL)) return null
+    return { accessToken: session.token, refreshToken: session.refreshToken ?? '' }
   } catch {
     return null
   }
 }
 
-const sessions = new Map<string, Promise<string>>()
+const sessions = new Map<string, Promise<SignInResult>>()
 
 /**
  * One admin session per server per process: the one global setup established,
  * or a fresh sign-in when the suite is run against a server it did not set up.
  */
-export function sessionToken(baseURL: string): Promise<string> {
+export function sessionTokens(baseURL: string): Promise<SignInResult> {
   let session = sessions.get(baseURL)
   if (!session) {
     const stored = loadSession(baseURL)
@@ -197,6 +209,33 @@ export function sessionToken(baseURL: string): Promise<string> {
     sessions.set(baseURL, session)
   }
   return session
+}
+
+/** Returns the access token for use in Authorization: Bearer headers. */
+export async function sessionToken(baseURL: string): Promise<string> {
+  return (await sessionTokens(baseURL)).accessToken
+}
+
+/**
+ * Updates the cached refresh token after the browser rotates it.
+ *
+ * The refresh endpoint uses token rotation — each use invalidates the old
+ * token and issues a new one. Test N's context captures the new cookie;
+ * this call records it so test N+1 injects a still-valid token.
+ */
+export function updateRefreshToken(baseURL: string, newRefreshToken: string): void {
+  const key = normalizeBaseURL(baseURL)
+  const existing = sessions.get(key)
+  if (existing) {
+    sessions.set(key, existing.then(r => ({ ...r, refreshToken: newRefreshToken })))
+  }
+  try {
+    const stored = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8')) as StoredSession
+    if (stored.baseURL === key) {
+      stored.refreshToken = newRefreshToken
+      fs.writeFileSync(SESSION_FILE, JSON.stringify(stored))
+    }
+  } catch {}
 }
 
 /**
@@ -218,7 +257,7 @@ export class AdminApi {
   private async request<T>(path: string, method: string, body?: unknown): Promise<T> {
     const init: RequestInit = {
       method,
-      headers: { 'Content-Type': 'application/json', Cookie: `token=${this.token}` }
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` }
     }
     if (body !== undefined) {
       init.body = JSON.stringify(body)
@@ -276,6 +315,58 @@ export class AdminApi {
   async carts(limit = 50): Promise<CartSummary[]> {
     const page = await this.request<{ carts: CartSummary[] }>(`/api/_/carts?limit=${limit}`, 'GET')
     return page.carts ?? []
+  }
+
+  /**
+   * Enables the customer cabinet (account_enabled = true).
+   * Required before any customer signup/signin/purchase flow.
+   */
+  async enableCustomerAccount(): Promise<void> {
+    await this.request('/api/_/settings/account', 'PATCH', { enabled: true, expire_hours: 0 })
+  }
+
+  /**
+   * Uploads a digital file to a product.
+   * Returns the digital file record including its id.
+   */
+  async uploadDigital(
+    productId: string,
+    filename: string,
+    content: string
+  ): Promise<{ id: string; name: string; ext: string; orig_name: string }> {
+    const form = new FormData()
+    form.append('document', new Blob([content], { type: 'text/plain' }), filename)
+    const response = await fetch(apiURL(this.baseURL, `/api/_/products/${productId}/digital`), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${this.token}` },
+      body: form
+    })
+    const text = await response.text()
+    if (!response.ok) {
+      throw new Error(`uploadDigital failed: ${response.status} ${text}`)
+    }
+    const payload = text ? JSON.parse(text) : {}
+    return (payload.result ?? payload) as { id: string; name: string; ext: string; orig_name: string }
+  }
+
+  /**
+   * Signs up a customer account. Not rate-limited unlike sign-in.
+   * Silently ignores "email already registered" so tests are idempotent.
+   */
+  async signUpCustomer(email: string, password: string, name = 'E2E Buyer'): Promise<void> {
+    const response = await fetch(apiURL(this.baseURL, '/api/customer/signup'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, name })
+    })
+    if (!response.ok) {
+      const text = await response.text()
+      const payload = text ? JSON.parse(text) : {}
+      // "already registered" is fine: the test is re-running
+      if (!payload.message?.includes('already registered')) {
+        throw new Error(`signUpCustomer failed: ${response.status} ${text}`)
+      }
+    }
   }
 
   /** Deletes what this session created. Best effort: it must not fail a test. */
