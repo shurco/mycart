@@ -364,7 +364,7 @@ func TestParseAttributes(t *testing.T) {
 			t.Fatalf("attributes = %+v, want %v", product.Attributes, want)
 		}
 		for i, attribute := range product.Attributes {
-			if attribute != want[i] {
+			if attribute.Handle != want[i] {
 				t.Errorf("attributes = %+v, want %v", product.Attributes, want)
 			}
 		}

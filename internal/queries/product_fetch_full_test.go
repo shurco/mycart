@@ -98,7 +98,7 @@ func seedCompleteProduct(t *testing.T) (*Base, context.Context, *models.Product,
 		HasVariants: true,
 		Digital:     models.Digital{Type: "file"},
 		Metadata:    []models.Metadata{{Key: "material", Value: "cotton"}},
-		Attributes:  []string{"machine washable"},
+		Attributes:  []models.ProductAttribute{{Handle: "machine-washable", Title: "machine washable"}},
 		Seo:         &models.Seo{Title: "Complete", Keywords: "product", Description: "seo description"},
 		Options: []models.ProductOption{
 			{
@@ -140,7 +140,7 @@ func seedCompleteProduct(t *testing.T) (*Base, context.Context, *models.Product,
 	if _, err := db.conn.ExecContext(ctx,
 		`UPDATE product SET quantity = ?, sku = ?, seo = ?, attribute = ?, metadata = ? WHERE id = ?`,
 		product.Quantity, product.SKU, `{"title":"Complete","keywords":"product","description":"seo description"}`,
-		`["machine washable"]`, `[{"key":"material","value":"cotton"}]`, product.ID); err != nil {
+		`[{"handle":"machine-washable","title":"machine washable","value":"","show_filter":false}]`, `[{"key":"material","value":"cotton"}]`, product.ID); err != nil {
 		t.Fatalf("fill in the extra columns: %v", err)
 	}
 
@@ -182,7 +182,7 @@ func assertProductSubqueries(t *testing.T, got *models.Product, image *models.Fi
 	if len(got.Metadata) != 1 || got.Metadata[0].Key != "material" {
 		t.Errorf("metadata = %+v", got.Metadata)
 	}
-	if len(got.Attributes) != 1 || got.Attributes[0] != "machine washable" {
+	if len(got.Attributes) != 1 || got.Attributes[0].Handle != "machine-washable" {
 		t.Errorf("attributes = %+v", got.Attributes)
 	}
 	if got.Seo == nil || got.Seo.Title != "Complete" || got.Seo.Keywords != "product" {

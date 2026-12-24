@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@portone/browser-sdk": "^0.1.14",
+    "fuse.js": "^7.5.0",
     "isomorphic-dompurify": "^3.23.0"
   },
   "devDependencies": {

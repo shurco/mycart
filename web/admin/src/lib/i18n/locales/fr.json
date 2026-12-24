@@ -121,7 +121,16 @@
     "youtube": "YouTube",
     "otherUrl": "Autre (URL)",
     "paymentProviders": "Fournisseurs de paiement",
-    "displaySettings": "Paramètres d'affichage"
+    "displaySettings": "Paramètres d'affichage",
+    "categories": "Catégories",
+    "catSystemsTitle": "Systèmes de catégories",
+    "catSystemAdd": "Ajouter un système",
+    "catSystemDelete": "Supprimer",
+    "catSystemNameLabel": "Nom du système",
+    "catRootTitle": "Catégories racines",
+    "catCategoryAdd": "Ajouter une catégorie",
+    "catCategoryName": "Nom de la catégorie",
+    "catSubTitle": "Sous-catégories"
   },
   "branding": {
     "title": "Image de marque",
@@ -294,7 +303,16 @@
     "optionValueNumbered": "Valeur {{value}} de l'option {{index}}",
     "selectDigitalType": "Sélectionner le type de produit numérique",
     "toggleActive": "Basculer l'état actif",
-    "optionNameExists": "Le nom d'option « {{name}} » existe déjà. Veuillez utiliser un nom unique."
+    "optionNameExists": "Le nom d'option « {{name}} » existe déjà. Veuillez utiliser un nom unique.",
+    "categoryHeading": "Catégorie",
+    "categoryLabel": "Shopify taxonomy category",
+    "categoryPlaceholder": "Search categories…",
+    "categoryNoResults": "No categories found",
+    "categoryLoadError": "Failed to load categories",
+    "categoryClear": "effacer",
+    "categoryNoSubcategories": "Aucune sous-catégorie",
+    "categorySystemShopify": "Catégorie de taxonomie Shopify",
+    "categorySelectPlaceholder": "Sélectionner une catégorie..."
   },
   "carts": {
     "title": "Paniers",

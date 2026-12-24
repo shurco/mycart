@@ -1,7 +1,7 @@
 import { validators, validateFields } from '$lib/utils/validation'
 import { MIN_NAME_LENGTH, MIN_SLUG_LENGTH, ERROR_MESSAGES } from '$lib/constants/validation'
 import { CENTS_PER_UNIT, DEFAULT_AMOUNT } from '$lib/constants/pricing'
-import type { Product, ProductOption, ProductVariant } from '$lib/types/models'
+import type { Product, ProductOption, ProductVariant, ProductAttribute } from '$lib/types/models'
 
 export interface ProductFormData {
   name: string
@@ -15,7 +15,11 @@ export interface ProductFormData {
   has_variants?: boolean
   active: boolean
   metadata: Array<{ key: string; value: string }>
-  attributes: string[]
+  attributes: ProductAttribute[]
+  category_id: string
+  category_path: string
+  category_system_id?: number | null
+  custom_category_id?: number | null
   digital: {
     type: '' | 'file' | 'data' | 'api'
   }
@@ -36,6 +40,10 @@ export function emptyProductForm(): ProductFormData {
     active: true,
     metadata: [],
     attributes: [],
+    category_id: '',
+    category_path: '',
+    category_system_id: null,
+    custom_category_id: null,
     digital: {
       type: ''
     },
@@ -62,6 +70,10 @@ export function convertProductToFormData(product: Product): ProductFormData {
     active: product.active !== undefined ? product.active : true,
     metadata: product.metadata || [],
     attributes: product.attributes || [],
+    category_id: product.category_id || '',
+    category_path: product.category_path || '',
+    category_system_id: product.category_system_id ?? null,
+    custom_category_id: product.custom_category_id ?? null,
     digital: product.digital || { type: '' },
     options: product.options || [],
     variants: product.variants || []

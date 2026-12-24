@@ -22,3 +22,7 @@ func (sqliteDialect) JSONValue(expr string) string { return "json(" + expr + ")"
 func (sqliteDialect) JSONBool(column string) string {
 	return "CASE WHEN " + column + " = 1 THEN json('true') ELSE json('false') END"
 }
+
+func (sqliteDialect) JSONArrayAttrFilter(col string) string {
+	return "EXISTS (SELECT 1 FROM json_each(" + col + ") WHERE json_extract(json_each.value, '$.handle') = ? AND json_extract(json_each.value, '$.value') = ?)"
+}

@@ -27,7 +27,8 @@
   "home": {
     "products": "商品",
     "noProductsFound": "未找到商品",
-    "loading": "加载中..."
+    "loading": "加载中...",
+    "searchCategory": "SEARCH CATEGORY..."
   },
   "cart": {
     "yourCart": "您的购物车",

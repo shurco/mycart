@@ -121,7 +121,16 @@
     "youtube": "YouTube",
     "otherUrl": "Іншае (URL)",
     "paymentProviders": "Правайдэры аплаты",
-    "displaySettings": "Налады адлюстравання"
+    "displaySettings": "Налады адлюстравання",
+    "categories": "Категорії",
+    "catSystemsTitle": "Системи категорій",
+    "catSystemAdd": "Додати систему",
+    "catSystemDelete": "Видалити",
+    "catSystemNameLabel": "Назва системи",
+    "catRootTitle": "Кореневі категорії",
+    "catCategoryAdd": "Додати категорію",
+    "catCategoryName": "Назва категорії",
+    "catSubTitle": "Підкатегорії"
   },
   "branding": {
     "title": "Брэнд",
@@ -294,7 +303,16 @@
     "optionValueNumbered": "Значэнне {{value}} параметра {{index}}",
     "selectDigitalType": "Выбраць лічбавы тып",
     "toggleActive": "Пераключыць актыўнасць",
-    "optionNameExists": "Назва параметра «{{name}}» ужо існуе. Выкарыстайце унікальную назву."
+    "optionNameExists": "Назва параметра «{{name}}» ужо існуе. Выкарыстайце унікальную назву.",
+    "categoryHeading": "Категорія",
+    "categoryLabel": "Shopify taxonomy category",
+    "categoryPlaceholder": "Search categories…",
+    "categoryNoResults": "No categories found",
+    "categoryLoadError": "Failed to load categories",
+    "categoryClear": "очистить",
+    "categoryNoSubcategories": "Нет подкатегорий",
+    "categorySystemShopify": "Категорія таксономії Shopify",
+    "categorySelectPlaceholder": "Виберіть категорію..."
   },
   "carts": {
     "title": "Кошыкі",

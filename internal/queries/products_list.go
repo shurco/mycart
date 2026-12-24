@@ -3,6 +3,7 @@ package queries
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 
 	"github.com/shurco/mycart/internal/models"
@@ -11,7 +12,8 @@ import (
 
 // ListProducts retrieves a list of products from the database.
 // If cartID is provided, it will also include digital products that were purchased in that cart.
-func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, offset int, cartID string, idList ...models.CartProduct) (*models.Products, error) {
+// attrFilters is a slice of [handle, value] pairs; only products matching all pairs are returned.
+func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, offset int, cartID, categoryID string, attrFilters [][2]string, idList ...models.CartProduct) (*models.Products, error) {
 	currency, err := NewBase(q.DB).GetSettingByKey(ctx, "currency")
 	if err != nil {
 		return nil, err
@@ -22,7 +24,7 @@ func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, 
 	}
 
 	query := q.productListSelect(private)
-	queryPublic, queryAddon, params, countParams := productListFilter(private, cartID, idList)
+	queryPublic, queryAddon, params, countParams := productListFilter(q.DB.Dialect(), private, cartID, categoryID, attrFilters, idList)
 
 	query += queryPublic
 	query += queryAddon
@@ -58,6 +60,79 @@ func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, 
 	}
 
 	return products, nil
+}
+
+// ListProductCategoryIDs returns distinct category_ids of active products.
+func (q *ProductQueries) ListProductCategoryIDs(ctx context.Context) ([]string, error) {
+	rows, err := q.DB.QueryContext(ctx,
+		`SELECT DISTINCT category_id FROM product WHERE active = TRUE AND category_id != ''`)
+	if err != nil {
+		return nil, fmt.Errorf("list product category ids: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan category id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// ListProductFilters returns filterable attributes (show_filter=true) with their available values across active products.
+func (q *ProductQueries) ListProductFilters(ctx context.Context) ([]models.ProductFilterDef, error) {
+	rows, err := q.DB.QueryContext(ctx,
+		`SELECT attribute FROM product WHERE active = TRUE AND attribute != '' AND attribute != '[]'`)
+	if err != nil {
+		return nil, fmt.Errorf("list product filters: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	type handleEntry struct {
+		title  string
+		values map[string]struct{}
+	}
+	seen := map[string]*handleEntry{}
+	var order []string
+
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, fmt.Errorf("scan attribute: %w", err)
+		}
+		var attrs []models.ProductAttribute
+		if err := json.Unmarshal([]byte(raw), &attrs); err != nil {
+			continue
+		}
+		for _, a := range attrs {
+			if !a.ShowFilter || a.Handle == "" {
+				continue
+			}
+			if _, ok := seen[a.Handle]; !ok {
+				seen[a.Handle] = &handleEntry{title: a.Title, values: map[string]struct{}{}}
+				order = append(order, a.Handle)
+			}
+			if a.Value != "" {
+				seen[a.Handle].values[a.Value] = struct{}{}
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list product filters rows: %w", err)
+	}
+
+	result := make([]models.ProductFilterDef, 0, len(order))
+	for _, h := range order {
+		e := seen[h]
+		vals := make([]string, 0, len(e.values))
+		for v := range e.values {
+			vals = append(vals, v)
+		}
+		result = append(result, models.ProductFilterDef{Handle: h, Title: e.title, Values: vals})
+	}
+	return result, nil
 }
 
 // productListSelect builds the SELECT of the product listing, up to but not
@@ -106,14 +181,16 @@ func (q *ProductQueries) productListSelect(private bool) string {
 				EXISTS(SELECT 1 FROM digital_file WHERE digital_file.product_id = product.id)) AS digital_filled,
 				(SELECT %s FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as image,
 				(SELECT %s FROM product_variant WHERE product_id = product.id%s) as variants,
-				%s
+				%s,
+				product.category_id,
+				product.category_path
 			FROM product
 		`, imagesJSON, variantsJSON, variantsFilter, d.Epoch("created"))
 }
 
 // productListFilter builds the WHERE clause of the product listing and the
 // parameters of its page query and of its count query.
-func productListFilter(private bool, cartID string, idList []models.CartProduct) (queryPublic, queryAddon string, params, countParams []any) {
+func productListFilter(d interface{ JSONArrayAttrFilter(string) string }, private bool, cartID, categoryID string, attrFilters [][2]string, idList []models.CartProduct) (queryPublic, queryAddon string, params, countParams []any) {
 	if !private {
 		queryPublic, params = publicProductFilter(cartID)
 		countParams = append(countParams, params...)
@@ -122,12 +199,26 @@ func productListFilter(private bool, cartID string, idList []models.CartProduct)
 		queryPublic = " WHERE product.deleted = FALSE "
 	}
 
+	if categoryID != "" {
+		queryAddon += "AND (product.category_path = ? OR product.category_path LIKE ?) "
+		prefix := categoryID + " > %"
+		params = append(params, categoryID, prefix)
+		countParams = append(countParams, categoryID, prefix)
+	}
+
+	for _, f := range attrFilters {
+		clause := "AND " + d.JSONArrayAttrFilter("product.attribute") + " "
+		queryAddon += clause
+		params = append(params, f[0], f[1])
+		countParams = append(countParams, f[0], f[1])
+	}
+
 	if len(idList) > 0 {
 		for _, item := range idList {
 			params = append(params, item.ProductID)
 			countParams = append(countParams, item.ProductID)
 		}
-		queryAddon = fmt.Sprintf("AND product.id IN (%s)", inPlaceholders(len(idList)))
+		queryAddon += fmt.Sprintf("AND product.id IN (%s)", inPlaceholders(len(idList)))
 	}
 
 	return queryPublic, queryAddon, params, countParams
@@ -135,7 +226,7 @@ func productListFilter(private bool, cartID string, idList []models.CartProduct)
 
 // scanProductListRow reads one row of the product listing.
 func scanProductListRow(rows *sql.Rows, private bool) (models.Product, error) {
-	var image, variants, digitalType sql.NullString
+	var image, variants, digitalType, categoryID, categoryPath sql.NullString
 	var digitalFilled, hasVariants sql.NullBool
 	product := models.Product{}
 	err := rows.Scan(
@@ -152,6 +243,8 @@ func scanProductListRow(rows *sql.Rows, private bool) (models.Product, error) {
 		&image,
 		&variants,
 		&product.Created,
+		&categoryID,
+		&categoryPath,
 	)
 	if err != nil {
 		return models.Product{}, err
@@ -181,6 +274,9 @@ func scanProductListRow(rows *sql.Rows, private bool) (models.Product, error) {
 			product.Digital.Filled = false
 		}
 	}
+
+	product.CategoryID = categoryID.String
+	product.CategoryPath = categoryPath.String
 
 	return product, nil
 }

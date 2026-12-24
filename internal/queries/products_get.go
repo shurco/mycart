@@ -68,6 +68,10 @@ func (q *ProductQueries) productDetailQuery(private bool) string {
 				product.attribute,
 				product.digital,
 				product.seo,
+				product.category_id,
+				product.category_path,
+				product.category_system_id,
+				product.custom_category_id,
 				(SELECT %s FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as images,
 				%s,
 				%s
@@ -92,6 +96,8 @@ func (q *ProductQueries) productDetailQuery(private bool) string {
 // until they are decoded into a models.Product.
 type productDetailRaw struct {
 	images, metadata, attributes, digitalType, seo, sku sql.NullString
+	categoryID, categoryPath                            sql.NullString
+	categorySystemID, customCategoryID                  sql.NullInt64
 	updated, quantity                                   sql.NullInt64
 	digitalFilled, hasVariants                          sql.NullBool
 }
@@ -113,6 +119,10 @@ func (r *productDetailRaw) scanArgs(product *models.Product, private bool) []any
 		&r.attributes,
 		&r.digitalType,
 		&r.seo,
+		&r.categoryID,
+		&r.categoryPath,
+		&r.categorySystemID,
+		&r.customCategoryID,
 		&r.images,
 		&product.Created,
 		&r.updated,
@@ -140,7 +150,16 @@ func (r *productDetailRaw) decode(product *models.Product, private bool) error {
 
 	if r.attributes.Valid {
 		if err := json.Unmarshal([]byte(r.attributes.String), &product.Attributes); err != nil {
-			return err
+			// Backward compat: old records stored bare handle strings.
+			// json.Unmarshal partially populates the slice on error; reset it first.
+			product.Attributes = nil
+			var handles []string
+			if err2 := json.Unmarshal([]byte(r.attributes.String), &handles); err2 != nil {
+				return err
+			}
+			for _, h := range handles {
+				product.Attributes = append(product.Attributes, models.ProductAttribute{Handle: h, Title: h})
+			}
 		}
 	}
 
@@ -168,6 +187,18 @@ func (r *productDetailRaw) decode(product *models.Product, private bool) error {
 
 	if r.hasVariants.Valid {
 		product.HasVariants = r.hasVariants.Bool
+	}
+
+	product.CategoryID = r.categoryID.String
+	product.CategoryPath = r.categoryPath.String
+
+	if r.categorySystemID.Valid {
+		v := r.categorySystemID.Int64
+		product.CategorySystemID = &v
+	}
+	if r.customCategoryID.Valid {
+		v := r.customCategoryID.Int64
+		product.CustomCategoryID = &v
 	}
 
 	return nil

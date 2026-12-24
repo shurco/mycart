@@ -12,6 +12,22 @@ type Products struct {
 	Products []Product `json:"products"`
 }
 
+// ProductAttribute is a single attribute key/value pair on a product, sourced
+// from the Shopify product taxonomy or entered manually by an admin.
+type ProductAttribute struct {
+	Handle     string `json:"handle"`
+	Title      string `json:"title"`
+	Value      string `json:"value"`
+	ShowFilter bool   `json:"show_filter"`
+}
+
+// ProductFilterDef describes one filterable attribute and its available values across active products.
+type ProductFilterDef struct {
+	Handle string   `json:"handle"`
+	Title  string   `json:"title"`
+	Values []string `json:"values"`
+}
+
 // Product is ...
 type Product struct {
 	Core
@@ -26,9 +42,13 @@ type Product struct {
 	HasVariants bool             `json:"has_variants"`       // NEW
 	Options     []ProductOption  `json:"options,omitempty"`  // NEW
 	Variants    []ProductVariant `json:"variants,omitempty"` // NEW
-	Metadata    []Metadata       `json:"metadata,omitempty"`
-	Attributes  []string         `json:"attributes,omitempty"`
-	Digital     Digital          `json:"digital,omitempty"`
+	Metadata     []Metadata       `json:"metadata,omitempty"`
+	Attributes   []ProductAttribute `json:"attributes,omitempty"`
+	CategoryID       string  `json:"category_id,omitempty"`
+	CategoryPath     string  `json:"category_path,omitempty"`
+	CategorySystemID *int64  `json:"category_system_id,omitempty"`
+	CustomCategoryID *int64  `json:"custom_category_id,omitempty"`
+	Digital      Digital          `json:"digital,omitempty"`
 	Active      bool             `json:"active"`
 	Seo         *Seo             `json:"seo,omitempty"`
 }
@@ -47,7 +67,7 @@ func (v Product) Validate() error {
 		validation.Field(&v.Options, validation.Length(0, 3)),    // NEW - Max 3 options
 		validation.Field(&v.Variants, validation.Length(0, 100)), // NEW - Max 100 variants
 		validation.Field(&v.Metadata),
-		validation.Field(&v.Attributes, validation.Each(validation.Length(3, 254))),
+		validation.Field(&v.Attributes, validation.Length(0, 100)),
 		validation.Field(&v.Digital),
 		validation.Field(&v.Seo),
 	)

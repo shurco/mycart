@@ -89,4 +89,15 @@ func ApiPrivateRoutes(c *fiber.App) {
 	customers.Patch("/:customer_id<len(15)>/active", handlers.UpdateCustomerActive)
 	customers.Patch("/:customer_id<len(15)>/password", handlers.UpdateCustomerPassword)
 	customers.Delete("/:customer_id<len(15)>", handlers.DeleteCustomer)
+
+	catSys := c.Group("/api/_/category-systems", middleware.JWTProtected())
+	catSys.Get("/", handlers.CategorySystems)
+	catSys.Post("/", handlers.AddCategorySystem)
+	catSys.Delete("/:system_id<int>", handlers.DeleteCategorySystem)
+	catSys.Get("/:system_id<int>/categories", handlers.ListCategories)
+	catSys.Post("/:system_id<int>/categories", handlers.AddCategory)
+
+	cat := c.Group("/api/_/categories", middleware.JWTProtected())
+	cat.Get("/:category_id<int>/subcategories", handlers.ListSubcategories)
+	cat.Delete("/:category_id<int>", handlers.DeleteCategory)
 }

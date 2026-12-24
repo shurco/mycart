@@ -38,13 +38,57 @@ func Products(c fiber.Ctx) error {
 
 	p := webutil.ParsePagination(c)
 
-	products, err := db.ListProducts(c.Context(), false, p.Limit, p.Offset, "")
+	categoryID := c.Query("category_path")
+
+	var attrFilters [][2]string
+	for k, v := range c.Queries() {
+		if strings.HasPrefix(k, "attr[") && strings.HasSuffix(k, "]") && v != "" {
+			handle := k[5 : len(k)-1]
+			if handle != "" {
+				attrFilters = append(attrFilters, [2]string{handle, v})
+			}
+		}
+	}
+
+	products, err := db.ListProducts(c.Context(), false, p.Limit, p.Offset, "", categoryID, attrFilters)
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Products", products)
+}
+
+// ProductFilters returns filterable attributes and their available values across active products.
+func ProductFilters(c fiber.Ctx) error {
+	db := queries.DB()
+	log := logging.New()
+	filters, err := db.ListProductFilters(c.Context())
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+	if filters == nil {
+		filters = []models.ProductFilterDef{}
+	}
+	return webutil.Response(c, fiber.StatusOK, "Filters", filters)
+}
+
+// ProductCategories returns distinct category_ids of active products.
+func ProductCategories(c fiber.Ctx) error {
+	db := queries.DB()
+	log := logging.New()
+	ids, err := db.ListProductCategoryIDs(c.Context())
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+	if ids == nil {
+		ids = []string{}
+	}
+	return webutil.Response(c, fiber.StatusOK, "Categories", struct {
+		CategoryIDs []string `json:"category_ids"`
+	}{CategoryIDs: ids})
 }
 
 // Product returns a single active product by slug for public access.

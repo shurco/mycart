@@ -27,7 +27,8 @@
   "home": {
     "products": "PRODUKTE",
     "noProductsFound": "KEINE PRODUKTE GEFUNDEN",
-    "loading": "WIRD GELADEN..."
+    "loading": "WIRD GELADEN...",
+    "searchCategory": "SEARCH CATEGORY..."
   },
   "cart": {
     "yourCart": "IHR WARENKORB",

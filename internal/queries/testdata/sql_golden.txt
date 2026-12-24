@@ -19,7 +19,9 @@ SELECT id, key, value FROM setting WHERE key IN (?)
 				EXISTS(SELECT 1 FROM digital_file WHERE digital_file.product_id = product.id)) AS digital_filled,
 				(SELECT json_group_array(json_object('id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position, 'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END)) FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as image,
 				(SELECT json_group_array(json_object('id', product_variant.id, 'sku', product_variant.sku, 'quantity', product_variant.quantity, 'price_surcharge', product_variant.price_surcharge, 'option_values', json(product_variant.option_values), 'active', CASE WHEN product_variant.active = 1 THEN json('true') ELSE json('false') END)) FROM product_variant WHERE product_id = product.id) as variants,
-				strftime('%s', created)
+				strftime('%s', created),
+				product.category_id,
+				product.category_path
 			FROM product
 		 WHERE product.deleted = FALSE  ORDER BY product.created DESC, product.id
 ---
@@ -42,7 +44,9 @@ SELECT id, key, value FROM setting WHERE key IN (?)
 				EXISTS(SELECT 1 FROM digital_file WHERE digital_file.product_id = product.id)) AS digital_filled,
 				(SELECT json_group_array(json_object('id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position, 'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END)) FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as image,
 				(SELECT json_group_array(json_object('id', product_variant.id, 'sku', product_variant.sku, 'quantity', product_variant.quantity, 'price_surcharge', product_variant.price_surcharge, 'option_values', json(product_variant.option_values), 'active', CASE WHEN product_variant.active = 1 THEN json('true') ELSE json('false') END)) FROM product_variant WHERE product_id = product.id AND active = TRUE) as variants,
-				strftime('%s', created)
+				strftime('%s', created),
+				product.category_id,
+				product.category_path
 			FROM product
 		
 			WHERE product.deleted = FALSE AND (
@@ -82,6 +86,8 @@ SELECT COUNT(DISTINCT product.id) FROM product
 				product.attribute,
 				product.digital,
 				product.seo,
+				product.category_id,
+				product.category_path,
 				(SELECT json_group_array(json_object('id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position, 'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END)) FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as images,
 				strftime('%s', product.created),
 				strftime('%s', product.updated)
@@ -106,6 +112,8 @@ SELECT COUNT(DISTINCT product.id) FROM product
 				product.attribute,
 				product.digital,
 				product.seo,
+				product.category_id,
+				product.category_path,
 				(SELECT json_group_array(json_object('id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position, 'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END)) FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as images,
 				strftime('%s', product.created),
 				strftime('%s', product.updated)
@@ -174,8 +182,8 @@ SELECT COUNT(*) FROM cart
 
 		INSERT INTO product (
 			id, name, brief, "desc", slug, amount, quantity, sku,
-			has_variants, metadata, attribute, seo, digital, active
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			has_variants, metadata, attribute, seo, digital, category_id, category_path, active
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	
 ---
 
@@ -186,8 +194,8 @@ SELECT COUNT(*) FROM cart
 
 			INSERT INTO product (
 					id, name, amount, slug, metadata, attribute, brief, "desc", digital,
-					quantity, sku, seo, active
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					quantity, sku, seo, category_id, category_path, active
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			RETURNING strftime('%s', created)
 	
 ---
@@ -204,6 +212,8 @@ SELECT COUNT(*) FROM cart
 			metadata = ?,
 			attribute = ?,
 			seo = ?,
+			category_id = ?,
+			category_path = ?,
 			updated = CURRENT_TIMESTAMP
 		WHERE id = ?
 	

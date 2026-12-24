@@ -102,13 +102,13 @@ func TestBuildAttributeString(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		attributes []string
+		attributes []models.ProductAttribute
 		want       string
 	}{
 		{"none", nil, ""},
-		{"empty slice", []string{}, ""},
-		{"one", []string{"cotton"}, "cotton"},
-		{"several joined with a pipe", []string{"cotton", "blue", "large"}, "cotton|blue|large"},
+		{"empty slice", []models.ProductAttribute{}, ""},
+		{"one", []models.ProductAttribute{{Handle: "cotton", Title: "cotton"}}, "cotton"},
+		{"several joined with a pipe", []models.ProductAttribute{{Handle: "cotton"}, {Handle: "blue"}, {Handle: "large"}}, "cotton|blue|large"},
 	}
 
 	for _, tt := range tests {
@@ -575,7 +575,7 @@ const roundTripPayload = `{
 	"active": true,
 	"has_variants": true,
 	"digital": {"type": "file"},
-	"attributes": ["cotton", "blue"],
+	"attributes": [{"handle":"cotton","title":"cotton"},{"handle":"blue","title":"blue"}],
 	"options": [
 		{"name": "Size", "values": [{"value": "Small"}, {"value": "Medium"}]},
 		{"name": "Color", "values": [{"value": "Red"}]}
@@ -632,7 +632,11 @@ func assertRoundTripProduct(t *testing.T, found *models.Product) {
 	if found.Amount != 3300 {
 		t.Errorf("amount = %d, want 3300", found.Amount)
 	}
-	if got := strings.Join(found.Attributes, "|"); got != "cotton|blue" {
+	attrHandles := make([]string, len(found.Attributes))
+	for i, a := range found.Attributes {
+		attrHandles[i] = a.Handle
+	}
+	if got := strings.Join(attrHandles, "|"); got != "cotton|blue" {
 		t.Errorf("attributes = %q, want cotton|blue", got)
 	}
 	if !found.HasVariants {

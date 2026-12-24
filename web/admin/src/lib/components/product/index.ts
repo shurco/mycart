@@ -1,1 +1,5 @@
 export { default as ProductView } from './View.svelte'
+export { default as CategorySearch } from './CategorySearch.svelte'
+export { default as AttributeValueCombobox } from './AttributeValueCombobox.svelte'
+export { default as AttributeSearchCombobox } from './AttributeSearchCombobox.svelte'
+export { default as CustomCategorySelector } from './CustomCategorySelector.svelte'

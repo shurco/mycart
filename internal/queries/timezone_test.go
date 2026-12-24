@@ -63,7 +63,7 @@ func TestTimestampsAreStoredInUTC(t *testing.T) {
 			Amount:     1000,
 			Active:     true,
 			Metadata:   []models.Metadata{},
-			Attributes: []string{},
+			Attributes: []models.ProductAttribute{},
 			// The schema constrains digital to the three known kinds, so a
 			// product with no explicit type cannot be inserted at all.
 			Digital: models.Digital{Type: "data"},

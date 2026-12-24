@@ -121,7 +121,16 @@
     "youtube": "YouTube",
     "otherUrl": "Altro (URL)",
     "paymentProviders": "Provider di pagamento",
-    "displaySettings": "Impostazioni di visualizzazione"
+    "displaySettings": "Impostazioni di visualizzazione",
+    "categories": "Categorie",
+    "catSystemsTitle": "Sistemi di categorie",
+    "catSystemAdd": "Aggiungi sistema",
+    "catSystemDelete": "Elimina",
+    "catSystemNameLabel": "Nome del sistema",
+    "catRootTitle": "Categorie radice",
+    "catCategoryAdd": "Aggiungi categoria",
+    "catCategoryName": "Nome categoria",
+    "catSubTitle": "Sottocategorie"
   },
   "branding": {
     "title": "Marchio",
@@ -294,7 +303,16 @@
     "optionValueNumbered": "Valore {{value}} dell'opzione {{index}}",
     "selectDigitalType": "Seleziona il tipo digitale",
     "toggleActive": "Attiva/disattiva stato attivo",
-    "optionNameExists": "Il nome dell'opzione «{{name}}» esiste già. Usa un nome univoco."
+    "optionNameExists": "Il nome dell'opzione «{{name}}» esiste già. Usa un nome univoco.",
+    "categoryHeading": "Categoria",
+    "categoryLabel": "Shopify taxonomy category",
+    "categoryPlaceholder": "Search categories…",
+    "categoryNoResults": "No categories found",
+    "categoryLoadError": "Failed to load categories",
+    "categoryClear": "cancella",
+    "categoryNoSubcategories": "Nessuna sottocategoria",
+    "categorySystemShopify": "Categoria di tassonomia Shopify",
+    "categorySelectPlaceholder": "Seleziona una categoria..."
   },
   "carts": {
     "title": "Carrelli",

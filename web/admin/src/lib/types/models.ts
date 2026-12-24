@@ -1,3 +1,16 @@
+export interface ProductAttribute {
+  handle: string
+  title: string
+  value: string
+  show_filter: boolean
+}
+
+export interface ProductFilterDef {
+  handle: string
+  title: string
+  values: string[]
+}
+
 export interface ProductOptionValue {
   id?: string
   option_id?: string
@@ -45,7 +58,11 @@ export interface Product {
   created?: string
   updated?: string
   metadata?: Array<{ key: string; value: string }>
-  attributes?: string[]
+  attributes?: ProductAttribute[]
+  category_id?: string
+  category_path?: string
+  category_system_id?: number | null
+  custom_category_id?: number | null
   digital?: {
     type: 'file' | 'data' | 'api' | ''
     filled?: boolean
@@ -249,4 +266,18 @@ export interface LetterContent {
   subject: string
   text: string
   html: string
+}
+
+export interface CategorySystem {
+  id: number
+  name: string
+  is_shopify: boolean
+}
+
+export interface Category {
+  id: number
+  system_id: number
+  parent_id?: number | null
+  name: string
+  children?: Category[]
 }
