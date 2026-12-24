@@ -259,18 +259,23 @@
     </div>
 
     {#each customCatGroups as group (group.id)}
-      <div class="mb-4 flex flex-wrap items-center gap-3">
-        <span class="text-xs font-black uppercase tracking-wider text-zinc-500">{group.name}:</span>
-        {#each group.categories as cat (cat.id)}
-          <button
-            onclick={() => setCustomCatFilter(cat.id)}
-            class="border-2 px-2 py-0.5 text-xs font-bold uppercase tracking-wide transition-colors {customCatFilter === cat.id ? 'border-black bg-black text-white' : 'border-zinc-300 hover:border-black'}"
-          >{cat.name}</button>
-        {/each}
-        {#if customCatFilter !== null && group.categories.some((c) => c.id === customCatFilter)}
-          <button onclick={clearCustomCatFilter} class="text-xs font-bold text-zinc-400 underline hover:text-black">Clear</button>
-        {/if}
-      </div>
+      {@const selectedCat = group.categories.find((c) => c.id === customCatFilter)}
+      {#if selectedCat}
+        <nav class="mb-4 flex flex-wrap items-center gap-1 text-xs font-black uppercase tracking-wider">
+          <button onclick={clearCustomCatFilter} class="border-2 border-black px-2 py-0.5 hover:bg-black hover:text-white">✕ All</button>
+          <span class="text-gray-400">/</span>
+          <button onclick={clearCustomCatFilter} class="border-2 bg-black px-2 py-0.5 text-white border-transparent">{selectedCat.name}</button>
+        </nav>
+      {:else}
+        <div class="mb-4 flex flex-wrap gap-2">
+          {#each group.categories as cat (cat.id)}
+            <button
+              onclick={() => setCustomCatFilter(cat.id)}
+              class="border-2 border-black px-3 py-1 text-xs font-black uppercase tracking-wide hover:bg-yellow-300"
+            >{cat.name}</button>
+          {/each}
+        </div>
+      {/if}
     {/each}
 
     {#if filters.length > 0}
@@ -287,7 +292,7 @@
           </div>
         {/each}
         {#if Object.keys(attrFilters).length > 0}
-          <button onclick={clearAttrFilters} class="text-xs font-bold text-zinc-400 underline hover:text-black">Clear filters</button>
+          <button onclick={clearAttrFilters} class="text-xs font-bold text-zinc-400 underline hover:text-black">{t('home.clearFilters')}</button>
         {/if}
       </div>
     {/if}

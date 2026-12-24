@@ -172,18 +172,16 @@
     <p class="text-xs text-gray-400">…</p>
   {:else if currentLevel}
     <!-- category chips at current drill level -->
-    <div class="flex flex-wrap gap-1.5">
+    <div class="flex flex-wrap items-start gap-1.5">
       {#each currentLevel.cats as cat (cat.id)}
-        <span class="inline-flex items-center rounded border px-2 py-0.5 text-xs leading-none transition-colors
+        <span class="relative inline-block rounded border px-2 py-0.5 pr-5 text-xs transition-colors
           {value === cat.id ? 'border-green-600 text-green-700 dark:text-green-400' : 'border-gray-200 dark:border-zinc-600 text-gray-600 dark:text-zinc-300 hover:border-green-600 hover:text-green-700'}
         ">
-          <button type="button" onclick={() => drillInto(cat)} class="leading-none hover:underline">
-            {cat.name}
-          </button>
+          <button type="button" onclick={() => drillInto(cat)} class="hover:underline">{cat.name}</button>
           <button
             type="button"
             onclick={() => deleteCategory(cat)}
-            class="ml-0.5 leading-none text-gray-300 hover:text-red-500 dark:text-zinc-500 dark:hover:text-red-400"
+            class="absolute right-0.5 top-0 bottom-0 text-gray-300 hover:text-red-500 dark:text-zinc-500 dark:hover:text-red-400 leading-none"
             aria-label="delete"
           >×</button>
         </span>
@@ -195,7 +193,7 @@
           type="text"
           bind:value={newName}
           placeholder={t('settings.catCategoryName')}
-          class="w-20 text-xs bg-transparent outline-none placeholder:text-zinc-400"
+          class="w-20 !px-0 !py-0 !border-0 !shadow-none !rounded-none text-xs bg-transparent outline-none placeholder:text-zinc-400"
           onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCategory() } }}
         />
         <button type="button" onclick={addCategory} class="text-xs text-zinc-400 hover:text-green-600">+</button>

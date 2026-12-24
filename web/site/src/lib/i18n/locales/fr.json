@@ -28,7 +28,8 @@
     "products": "PRODUITS",
     "noProductsFound": "AUCUN PRODUIT TROUVÉ",
     "loading": "CHARGEMENT...",
-    "searchCategory": "SEARCH CATEGORY..."
+    "searchCategory": "SEARCH CATEGORY...",
+    "clearFilters": "EFFACER LES FILTRES"
   },
   "cart": {
     "yourCart": "VOTRE PANIER",

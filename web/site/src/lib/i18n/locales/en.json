@@ -28,7 +28,8 @@
     "products": "PRODUCTS",
     "noProductsFound": "NO PRODUCTS FOUND",
     "loading": "LOADING...",
-    "searchCategory": "SEARCH CATEGORY..."
+    "searchCategory": "SEARCH CATEGORY...",
+    "clearFilters": "CLEAR FILTERS"
   },
   "cart": {
     "yourCart": "YOUR CART",

@@ -24,5 +24,5 @@ func (sqliteDialect) JSONBool(column string) string {
 }
 
 func (sqliteDialect) JSONArrayAttrFilter(col string) string {
-	return "(" + col + " IS NOT NULL AND " + col + " != 'null' AND EXISTS (SELECT 1 FROM json_each(" + col + ") WHERE json_extract(json_each.value, '$.handle') = ? AND json_extract(json_each.value, '$.value') = ?))"
+	return "(EXISTS (SELECT 1 FROM json_each(" + col + ") WHERE json_each.type = 'object' AND json_extract(json_each.value, '$.handle') = ? AND json_extract(json_each.value, '$.value') = ?))"
 }
