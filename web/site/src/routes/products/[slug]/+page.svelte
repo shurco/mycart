@@ -173,11 +173,8 @@
 {:else if load && product}
   <section class="min-h-screen bg-white px-4 py-12 sm:px-6 lg:px-8">
     <div class="mx-auto max-w-screen-xl">
-      <h1 class="mb-4 text-4xl font-black tracking-tighter text-black uppercase sm:text-5xl">
-        {product.name}
-      </h1>
       {#if breadcrumbLinks.length > 0}
-        <nav aria-label="category breadcrumb" class="mb-6 flex flex-wrap items-center gap-1 text-xs">
+        <nav aria-label="category breadcrumb" class="mb-4 flex flex-wrap items-center gap-1 text-xs">
           {#each breadcrumbLinks as crumb, i (i)}
             {#if i > 0}
               <span class="font-black text-gray-400">/</span>
@@ -191,6 +188,9 @@
           {/each}
         </nav>
       {/if}
+      <h1 class="mb-4 text-4xl font-black tracking-tighter text-black uppercase sm:text-5xl">
+        {product.name}
+      </h1>
       <div class="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
         <ProductGallery images={product.images} name={product.name} />
 
