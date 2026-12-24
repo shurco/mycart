@@ -1,19 +1,11 @@
 package handlers
 
 import (
-	"os"
-	"path/filepath"
-	"sync"
-
 	"github.com/gofiber/fiber/v3"
 	"github.com/shurco/mycart/internal/models"
 	"github.com/shurco/mycart/internal/queries"
 	"github.com/shurco/mycart/internal/seo"
-)
-
-var (
-	specOnce sync.Once
-	specData []byte
+	"github.com/swaggo/swag"
 )
 
 func OpenAPISpec(c fiber.Ctx) error {
@@ -22,22 +14,18 @@ func OpenAPISpec(c fiber.Ctx) error {
 	if err != nil || !s.OpenAPIEnabled {
 		return c.SendStatus(fiber.StatusNotFound)
 	}
-	
-	specOnce.Do(func() {
-		specPath := filepath.Join("docs", "swagger", "swagger.json")
-		specData, _ = os.ReadFile(specPath)
-	})
-	
-	if len(specData) == 0 {
+
+	specJSON, err := swag.ReadDoc("swagger")
+	if err != nil || specJSON == "" {
 		return c.SendStatus(fiber.StatusNotFound)
 	}
-	
+
 	m := seo.NewMatcher(s.OpenAPIInclude, s.OpenAPIExclude)
-	filtered, err := seo.FilterSpec(specData, m)
+	filtered, err := seo.FilterSpec([]byte(specJSON), m)
 	if err != nil {
 		return c.SendStatus(fiber.StatusInternalServerError)
 	}
-	
+
 	c.Set(fiber.HeaderContentType, "application/json")
 	return c.Send(filtered)
 }

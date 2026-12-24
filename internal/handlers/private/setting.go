@@ -11,8 +11,8 @@ import (
 
 	"github.com/shurco/mycart/internal/mailer"
 	"github.com/shurco/mycart/internal/models"
-	"github.com/shurco/mycart/internal/seo"
 	"github.com/shurco/mycart/internal/queries"
+	"github.com/shurco/mycart/internal/seo"
 	"github.com/shurco/mycart/pkg/errors"
 	"github.com/shurco/mycart/pkg/logging"
 	"github.com/shurco/mycart/pkg/update"

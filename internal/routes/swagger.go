@@ -4,12 +4,13 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	handlers "github.com/shurco/mycart/internal/handlers/public"
+	"github.com/shurco/mycart/internal/middleware"
 )
 
 func RegisterSwagger(app *fiber.App) error {
-	// Serve Swagger UI and docs from docs/swagger at /_/swagger/
-	app.Get("/_/swagger/*", static.New("./docs/swagger", static.Config{
-		Browse: true,
+	// Swagger UI: JWT-protected, no directory listing.
+	app.Get("/_/swagger/*", middleware.JWTProtected(), static.New("./docs/swagger", static.Config{
+		Browse: false,
 	}))
 
 	// OpenAPI spec endpoints (filtered via settings)

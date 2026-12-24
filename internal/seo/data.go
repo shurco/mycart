@@ -3,6 +3,8 @@ package seo
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/shurco/mycart/internal/database"
@@ -58,10 +60,7 @@ func Load(ctx context.Context, conn *database.Conn, baseURL string) (Data, error
 		return Data{}, fmt.Errorf("load branding: %w", err)
 	}
 
-	siteURL := baseURL
-	if main.Domain != "" {
-		siteURL = "https://" + main.Domain
-	}
+	siteURL := canonicalURL(main.Domain, baseURL)
 
 	data := Data{
 		Site: SiteInfo{
@@ -141,6 +140,23 @@ func (d Data) Bindings() map[string]any {
 		"sitemap_url": d.Site.URL + "/sitemap.xml",
 		"now":         time.Now().UTC().Format("2006-01-02"),
 	}
+}
+
+// canonicalURL returns the site's base URL without a trailing slash.
+// If domain is set and contains "://", it is used as-is; otherwise "https://" is prepended.
+// If domain is empty, baseURL is validated (scheme must be http/https, host must be present).
+func canonicalURL(domain, baseURL string) string {
+	if domain != "" {
+		if strings.Contains(domain, "://") {
+			return strings.TrimRight(domain, "/")
+		}
+		return "https://" + strings.TrimRight(domain, "/")
+	}
+	u, err := url.Parse(baseURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 func formatDate(unixSec int64) string {

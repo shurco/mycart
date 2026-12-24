@@ -10,7 +10,8 @@ import (
 )
 
 // neverCache: per-user or admin responses that must not leak across visitors.
-var neverCache = []string{"/_", "/api/_", "/api/customer", "/api/cart", "/cart"}
+// Use "/_/" (not "/_") so "/_app/..." immutable assets can be cached by CDN rules.
+var neverCache = []string{"/_/", "/api/_", "/api/customer", "/api/cart", "/cart"}
 
 var cdnRules atomic.Pointer[[]models.CDNRule]
 
@@ -35,12 +36,15 @@ func CDNMiddleware() fiber.Handler {
 		err := c.Next()
 		rules := cdnRules.Load()
 
-		// Skip if: error, no rules, not GET/HEAD, not 200, private path, or has Set-Cookie.
+		// Skip if: error, no rules, not GET/HEAD, not 200, private path, Set-Cookie present,
+		// Cache-Control already set by handler, or request carries Authorization.
 		if err != nil || rules == nil ||
 			(c.Method() != fiber.MethodGet && c.Method() != fiber.MethodHead) ||
 			c.Response().StatusCode() != fiber.StatusOK ||
 			hasAnyPrefix(c.Path(), neverCache) ||
-			len(c.Response().Header.Peek(fiber.HeaderSetCookie)) > 0 {
+			len(c.Response().Header.Peek(fiber.HeaderSetCookie)) > 0 ||
+			len(c.Response().Header.Peek(fiber.HeaderCacheControl)) > 0 ||
+			len(c.Request().Header.Peek(fiber.HeaderAuthorization)) > 0 {
 			return err
 		}
 

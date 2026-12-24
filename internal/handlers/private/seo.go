@@ -67,7 +67,10 @@ func SEOPreview(c fiber.Ctx) error {
 			content = `{"error": "Spec not generated yet"}`
 		} else {
 			m := seo.NewMatcher(s.OpenAPIInclude, s.OpenAPIExclude)
-			filtered, _ := seo.FilterSpec(spec, m)
+			filtered, filterErr := seo.FilterSpec(spec, m)
+			if filterErr != nil {
+				return webutil.StatusBadRequest(c, fmt.Sprintf("spec filter error: %v", filterErr))
+			}
 			content = string(filtered)
 		}
 	default:
@@ -99,10 +102,11 @@ func SEODefaults(c fiber.Ctx) error {
 		"/_/*",
 	}
 
-	// Default CDN rules: zero-cache dynamic, 24h static
+	// Default CDN rules: cache static, zero-cache dynamic.
+	// No catch-all "/" default; operators add it explicitly when ready.
 	cdnRules := []string{
 		"/products/*|24h",
-		"/|24h",
+		"/_app/*|365d",
 		"/_/swagger|0",
 		"/cart/*|0",
 		"/api/_/*|0",
@@ -111,13 +115,13 @@ func SEODefaults(c fiber.Ctx) error {
 	}
 
 	defaults := fiber.Map{
-		"llms":             seo.Default("llms"),
-		"ai":               seo.Default("ai"),
-		"robots":           seo.Default("robots"),
-		"sitemap_include":  strings.Join(sitemapInclude, "\n"),
-		"sitemap_exclude":  strings.Join(sitemapExclude, "\n"),
-		"openapi_exclude":  "/api/_/*\n/api/install*\n/api/customer/*\n/cart/*",
-		"cdn_rules":        strings.Join(cdnRules, "\n"),
+		"llms":            seo.Default("llms"),
+		"ai":              seo.Default("ai"),
+		"robots":          seo.Default("robots"),
+		"sitemap_include": strings.Join(sitemapInclude, "\n"),
+		"sitemap_exclude": strings.Join(sitemapExclude, "\n"),
+		"openapi_exclude": "/api/_/*\n/api/install*\n/api/customer/*\n/cart/*",
+		"cdn_rules":       strings.Join(cdnRules, "\n"),
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "defaults", defaults)

@@ -33,7 +33,7 @@ type SEO struct {
 	OpenAPIExclude string `json:"openapi_exclude"`
 
 	CDNEnabled bool   `json:"cdn_enabled"`
-	CDNRules   string `json:"cdn_rules"` // "/products/*|24h" per line or comma
+	CDNRules   string `json:"cdn_rules"` // "/products/*|24h" one per line
 }
 
 func (v SEO) Validate() error {
@@ -50,10 +50,11 @@ func (v SEO) Validate() error {
 	)
 }
 
-// Lines splits a rule list on newlines and commas, dropping blanks and # comments.
+// Lines splits a rule list on newlines, dropping blanks and # comments.
+// Commas are not treated as separators because they are valid in path globs.
 func Lines(s string) []string {
 	var out []string
-	for _, l := range strings.FieldsFunc(s, func(r rune) bool { return r == '\n' || r == ',' }) {
+	for _, l := range strings.Split(s, "\n") {
 		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
 			out = append(out, l)
 		}
