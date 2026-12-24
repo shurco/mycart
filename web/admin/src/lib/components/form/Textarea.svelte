@@ -9,6 +9,7 @@
     value?: string
     placeholder?: string
     rows?: number
+    class?: string
     onfocusout?: (event: FocusEvent) => void
   }
 
@@ -20,6 +21,7 @@
     value = $bindable(''),
     placeholder = '',
     rows = 4,
+    class: extraClass = '',
     onfocusout
   }: Props = $props()
 
@@ -28,7 +30,7 @@
 
 <div>
   <label for={id} class="input-shell {error ? 'border-red-500' : ''}">
-    <textarea {id} bind:value {rows} class="form-textarea field peer" placeholder={computedPlaceholder} onfocusout={onfocusout}
+    <textarea {id} bind:value {rows} class="form-textarea field peer {extraClass}" placeholder={computedPlaceholder} onfocusout={onfocusout}
     ></textarea>
     {#if title}
       <span
