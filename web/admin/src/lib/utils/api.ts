@@ -23,6 +23,11 @@ export async function apiUpdate<T = any>(url: string, body?: any): Promise<ApiRe
   return handleRequest<T>(url, options)
 }
 
+export async function apiPut<T = any>(url: string, body?: any): Promise<ApiResponse<T>> {
+  const options = createOptions('PUT', body)
+  return handleRequest<T>(url, options)
+}
+
 export async function apiDelete<T = any>(url: string): Promise<ApiResponse<T>> {
   return handleRequest<T>(url, {
     credentials: 'include',
@@ -114,7 +119,7 @@ async function doRefresh(): Promise<boolean> {
   return false
 }
 
-function createOptions(method: 'POST' | 'PATCH', body?: any): RequestOptions {
+function createOptions(method: 'POST' | 'PATCH' | 'PUT', body?: any): RequestOptions {
   const options: RequestOptions = {
     credentials: 'include',
     method
