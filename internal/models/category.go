@@ -30,6 +30,13 @@ type Categories struct {
 	Categories []Category `json:"categories"`
 }
 
+// CategorySystemWithCategories carries a system and its root categories for the public site.
+type CategorySystemWithCategories struct {
+	ID         int64      `json:"id"`
+	Name       string     `json:"name"`
+	Categories []Category `json:"categories"`
+}
+
 // Validate validates CategorySystem for creation.
 func (c CategorySystem) Validate() error {
 	return validation.ValidateStruct(&c,

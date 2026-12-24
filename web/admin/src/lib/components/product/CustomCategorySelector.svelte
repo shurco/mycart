@@ -174,16 +174,16 @@
     <!-- category chips at current drill level -->
     <div class="flex flex-wrap gap-1.5">
       {#each currentLevel.cats as cat (cat.id)}
-        <span class="inline-flex items-center gap-0.5 rounded border px-2 py-0.5 text-xs transition-colors
+        <span class="inline-flex items-center rounded border px-2 py-0.5 text-xs leading-none transition-colors
           {value === cat.id ? 'border-green-600 text-green-700 dark:text-green-400' : 'border-gray-200 dark:border-zinc-600 text-gray-600 dark:text-zinc-300 hover:border-green-600 hover:text-green-700'}
         ">
-          <button type="button" onclick={() => drillInto(cat)} class="hover:underline">
+          <button type="button" onclick={() => drillInto(cat)} class="leading-none hover:underline">
             {cat.name}
           </button>
           <button
             type="button"
             onclick={() => deleteCategory(cat)}
-            class="ml-0.5 text-gray-300 hover:text-red-500 dark:text-zinc-500 dark:hover:text-red-400 leading-none"
+            class="ml-0.5 leading-none text-gray-300 hover:text-red-500 dark:text-zinc-500 dark:hover:text-red-400"
             aria-label="delete"
           >×</button>
         </span>

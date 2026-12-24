@@ -32,7 +32,7 @@ func ValidateCartItems(
 
 	// Fetch current product data
 	// Use private=true to include inactive parent products (variant active status is checked separately)
-	products, err := db.ListProducts(ctx, true, 0, 0, "", "", nil, productIDs...)
+	products, err := db.ListProducts(ctx, true, 0, 0, "", "", nil, 0, productIDs...)
 	if err != nil {
 		return nil, err
 	}

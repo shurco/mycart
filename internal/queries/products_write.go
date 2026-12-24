@@ -94,9 +94,13 @@ func (q *ProductQueries) marshalProductJSON(product *models.Product) (metadata, 
 		return nil, nil, nil, fmt.Errorf("marshal metadata: %w", err)
 	}
 
-	attributes, err = json.Marshal(product.Attributes)
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("marshal attributes: %w", err)
+	if len(product.Attributes) == 0 {
+		attributes = []byte("[]")
+	} else {
+		attributes, err = json.Marshal(product.Attributes)
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("marshal attributes: %w", err)
+		}
 	}
 
 	seo, err = json.Marshal(product.Seo)

@@ -5,6 +5,18 @@ export interface ProductAttribute {
   show_filter: boolean
 }
 
+export interface SiteCategory {
+  id: number
+  name: string
+  system_id: number
+}
+
+export interface CategorySystemGroup {
+  id: number
+  name: string
+  categories: SiteCategory[]
+}
+
 export interface ProductFilterDef {
   handle: string
   title: string

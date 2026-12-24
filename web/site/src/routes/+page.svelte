@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import { page } from '$app/state'
   import { apiGet } from '$lib/utils/api'
-  import type { Product, ProductFilterDef } from '$lib/types/models'
+  import type { Product, ProductFilterDef, CategorySystemGroup } from '$lib/types/models'
   import ProductCard from '$lib/components/ProductCard.svelte'
   import Pagination from '$lib/components/Pagination.svelte'
   import { translate, locale } from '$lib/i18n'
@@ -33,6 +33,10 @@
   // Attribute filter state
   let attrFilters = $state<Record<string, string>>({})
   let filters = $state<ProductFilterDef[]>([])
+
+  // Custom category filter state
+  let customCatGroups = $state<CategorySystemGroup[]>([])
+  let customCatFilter = $state<number | null>(null)
 
   const CDN = 'https://cdn.jsdelivr.net/gh/nikescar/product-taxonomy@release/2026-08'
   const LOCALE_MAP: Record<string, string> = {
@@ -127,10 +131,9 @@
 
   function setAttrFilter(handle: string, value: string) {
     if (attrFilters[handle] === value) {
-      const { [handle]: _, ...rest } = attrFilters
-      attrFilters = rest
+      delete attrFilters[handle]
     } else {
-      attrFilters = { ...attrFilters, [handle]: value }
+      attrFilters[handle] = value
     }
     loadProducts(1)
   }
@@ -140,24 +143,39 @@
     loadProducts(1)
   }
 
+  function setCustomCatFilter(id: number) {
+    customCatFilter = customCatFilter === id ? null : id
+    loadProducts(1)
+  }
+
+  function clearCustomCatFilter() {
+    customCatFilter = null
+    loadProducts(1)
+  }
+
   async function loadProducts(pg = currentPage, catId = categoryFilter) {
     const requestId = ++latestRequest
     load = false
     loadError = false
     currentPage = pg
     const catParam = catId ? `&category_path=${encodeURIComponent(catId)}` : ''
+    const customCatParam = customCatFilter ? `&custom_cat_id=${customCatFilter}` : ''
     const attrParams = Object.entries(attrFilters)
       .filter(([, v]) => v)
       .map(([k, v]) => `&attr[${encodeURIComponent(k)}]=${encodeURIComponent(v)}`)
       .join('')
-    const res = await apiGet<ProductsResponse>(`/api/products?page=${pg}&limit=${limit}${catParam}${attrParams}`)
-    if (requestId !== latestRequest) return
-    if (res.success && res.result) {
-      products = res.result.products || []
-      total = res.result.total || 0
-      load = true
-    } else {
-      loadError = true
+    try {
+      const res = await apiGet<ProductsResponse>(`/api/products?page=${pg}&limit=${limit}${catParam}${customCatParam}${attrParams}`)
+      if (requestId !== latestRequest) return
+      if (res.success && res.result) {
+        products = res.result.products || []
+        total = res.result.total || 0
+        load = true
+      } else {
+        loadError = true
+      }
+    } catch {
+      if (requestId === latestRequest) loadError = true
     }
   }
 
@@ -167,10 +185,11 @@
   }
 
   onMount(async () => {
-    // Load available category IDs and taxonomy index in parallel
-    const [catRes, filtersRes] = await Promise.all([
+    // Load available category IDs, taxonomy index, filters, and custom category groups in parallel
+    const [catRes, filtersRes, customCatRes] = await Promise.all([
       apiGet<{ category_ids: string[] }>('/api/categories'),
       apiGet<ProductFilterDef[]>('/api/products/filters'),
+      apiGet<{ groups: CategorySystemGroup[] }>('/api/category-systems'),
       loadCategoryIndex(),
     ])
     if (catRes.success && catRes.result?.category_ids) {
@@ -178,6 +197,9 @@
     }
     if (filtersRes.success && Array.isArray(filtersRes.result)) {
       filters = filtersRes.result
+    }
+    if (customCatRes.success && Array.isArray(customCatRes.result?.groups)) {
+      customCatGroups = customCatRes.result.groups
     }
     availableIdsLoaded = true
 
@@ -235,6 +257,21 @@
         </div>
       {/if}
     </div>
+
+    {#each customCatGroups as group (group.id)}
+      <div class="mb-4 flex flex-wrap items-center gap-3">
+        <span class="text-xs font-black uppercase tracking-wider text-zinc-500">{group.name}:</span>
+        {#each group.categories as cat (cat.id)}
+          <button
+            onclick={() => setCustomCatFilter(cat.id)}
+            class="border-2 px-2 py-0.5 text-xs font-bold uppercase tracking-wide transition-colors {customCatFilter === cat.id ? 'border-black bg-black text-white' : 'border-zinc-300 hover:border-black'}"
+          >{cat.name}</button>
+        {/each}
+        {#if customCatFilter !== null && group.categories.some((c) => c.id === customCatFilter)}
+          <button onclick={clearCustomCatFilter} class="text-xs font-bold text-zinc-400 underline hover:text-black">Clear</button>
+        {/if}
+      </div>
+    {/each}
 
     {#if filters.length > 0}
       <div class="mb-6 flex flex-wrap items-center gap-3">

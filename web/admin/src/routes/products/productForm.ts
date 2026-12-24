@@ -18,8 +18,8 @@ export interface ProductFormData {
   attributes: ProductAttribute[]
   category_id: string
   category_path: string
-  category_system_id?: number | null
-  custom_category_id?: number | null
+  category_system_id: number | null
+  custom_category_id: number | null
   digital: {
     type: '' | 'file' | 'data' | 'api'
   }

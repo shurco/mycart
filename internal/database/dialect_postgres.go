@@ -26,5 +26,5 @@ func (postgresDialect) JSONValue(expr string) string { return "(" + expr + ")::j
 func (postgresDialect) JSONBool(column string) string { return column }
 
 func (postgresDialect) JSONArrayAttrFilter(col string) string {
-	return "EXISTS (SELECT 1 FROM json_array_elements(" + col + "::json) AS _je WHERE (_je->>'handle') = ? AND (_je->>'value') = ?)"
+	return "(" + col + " IS NOT NULL AND " + col + " != 'null' AND EXISTS (SELECT 1 FROM json_array_elements(" + col + "::json) AS _je WHERE (_je->>'handle') = ? AND (_je->>'value') = ?))"
 }

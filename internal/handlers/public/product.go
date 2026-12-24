@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -40,6 +41,11 @@ func Products(c fiber.Ctx) error {
 
 	categoryID := c.Query("category_path")
 
+	var customCatID int64
+	if s := c.Query("custom_cat_id"); s != "" {
+		customCatID, _ = strconv.ParseInt(s, 10, 64)
+	}
+
 	var attrFilters [][2]string
 	for k, v := range c.Queries() {
 		if strings.HasPrefix(k, "attr[") && strings.HasSuffix(k, "]") && v != "" {
@@ -50,7 +56,7 @@ func Products(c fiber.Ctx) error {
 		}
 	}
 
-	products, err := db.ListProducts(c.Context(), false, p.Limit, p.Offset, "", categoryID, attrFilters)
+	products, err := db.ListProducts(c.Context(), false, p.Limit, p.Offset, "", categoryID, attrFilters, customCatID)
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
@@ -89,6 +95,24 @@ func ProductCategories(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "Categories", struct {
 		CategoryIDs []string `json:"category_ids"`
 	}{CategoryIDs: ids})
+}
+
+// CustomCategoryGroups returns non-Shopify category systems with their root categories
+// that appear on at least one active product.
+func CustomCategoryGroups(c fiber.Ctx) error {
+	db := queries.DB()
+	log := logging.New()
+	groups, err := db.CategoryQueries.ListSiteCustomCategorySystems(c.Context())
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+	if groups == nil {
+		groups = []models.CategorySystemWithCategories{}
+	}
+	return webutil.Response(c, fiber.StatusOK, "CategoryGroups", struct {
+		Groups []models.CategorySystemWithCategories `json:"groups"`
+	}{Groups: groups})
 }
 
 // Product returns a single active product by slug for public access.

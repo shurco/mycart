@@ -249,7 +249,7 @@ func TestValidateCartItems_Success(t *testing.T) {
 	// is nothing left to patch in afterwards.
 
 	// Verify product is queryable
-	testList, err := db.ListProducts(ctx, false, 0, 0, "", "", nil, models.CartProduct{ProductID: product.ID, Quantity: 1})
+	testList, err := db.ListProducts(ctx, false, 0, 0, "", "", nil, 0, models.CartProduct{ProductID: product.ID, Quantity: 1})
 	if err != nil {
 		t.Fatalf("ListProducts verification failed: %v", err)
 	}
@@ -299,7 +299,7 @@ func TestValidateCartItems_QuantityUnavailable(t *testing.T) {
 	// is nothing left to patch in afterwards.
 
 	// Verify product is queryable
-	testList, err := db.ListProducts(ctx, false, 0, 0, "", "", nil, models.CartProduct{ProductID: product.ID, Quantity: 1})
+	testList, err := db.ListProducts(ctx, false, 0, 0, "", "", nil, 0, models.CartProduct{ProductID: product.ID, Quantity: 1})
 	if err != nil {
 		t.Fatalf("ListProducts verification failed: %v", err)
 	}
@@ -554,7 +554,7 @@ func TestValidateCartItems_PriceChanged(t *testing.T) {
 	// is nothing left to patch in afterwards.
 
 	// Verify product is queryable
-	testList, err := db.ListProducts(ctx, true, 0, 0, "", "", nil, models.CartProduct{ProductID: createdProduct.ID, Quantity: 1})
+	testList, err := db.ListProducts(ctx, true, 0, 0, "", "", nil, 0, models.CartProduct{ProductID: createdProduct.ID, Quantity: 1})
 	if err != nil {
 		t.Fatalf("ListProducts verification failed: %v", err)
 	}
