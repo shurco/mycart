@@ -63,19 +63,13 @@ func (q *CategoryQueries) DeleteCategorySystem(ctx context.Context, id string) (
 	return err == nil, err
 }
 
-// ListSiteCustomCategorySystems returns non-Shopify systems with their root categories
-// that appear on at least one active, non-deleted product.
+// ListSiteCustomCategorySystems returns all non-Shopify systems with their root categories.
 func (q *CategoryQueries) ListSiteCustomCategorySystems(ctx context.Context) ([]models.CategorySystemWithCategories, error) {
 	rows, err := q.DB.QueryContext(ctx, `
 		SELECT cs.id, cs.name, c.id, c.name
 		FROM category_system cs
 		JOIN category c ON c.system_id = cs.id AND c.parent_id IS NULL
 		WHERE cs.is_shopify = FALSE
-		  AND EXISTS (
-		    SELECT 1 FROM product p
-		    WHERE p.custom_category_id = c.id
-		      AND p.active = TRUE AND p.deleted = FALSE
-		  )
 		ORDER BY cs.id, c.name`,
 	)
 	if err != nil {
