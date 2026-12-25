@@ -56,6 +56,7 @@ export default withMermaid(defineConfig({
               { text: 'Customization', link: '/customization' },
               { text: 'Payment Customization', link: '/payment-customization' },
               { text: 'Using PostgreSQL', link: '/using-postgresql' },
+              { text: 'Web application firewall', link: '/waf' },
               { text: 'Migration from LiteCart', link: '/migration-from-litecart' },
               { text: 'Development on BSD', link: '/development-on-bsd' }
             ]
