@@ -88,8 +88,7 @@
         { name: 'settingsAccount', path: `${base}/settings/account`, meta: { ico: 'user', title: () => t('settings.customer') } },
         { name: 'settingsBranding', path: `${base}/settings/branding`, meta: { ico: 'pencil', title: () => t('settings.branding') } },
         { name: 'settingsSocials', path: `${base}/settings/socials`, meta: { ico: 'user-group', title: () => t('settings.social') } },
-        { name: 'settingsMail', path: `${base}/settings/mail`, meta: { ico: 'at-symbol', title: () => t('settings.mail') } },
-        { name: 'settingsCategories', path: `${base}/settings/categories`, meta: { ico: 'tag', title: () => t('settings.categories') } }
+        { name: 'settingsMail', path: `${base}/settings/mail`, meta: { ico: 'at-symbol', title: () => t('settings.mail') } }
       ]
     }
     return []

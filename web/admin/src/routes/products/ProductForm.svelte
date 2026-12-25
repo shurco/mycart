@@ -6,6 +6,7 @@
   import VariantManager from '$lib/components/product/VariantManager.svelte'
   import type { Product, ProductOption, ProductVariant, CategorySystem } from '$lib/types/models'
   import { loadData } from '$lib/utils/apiHelpers'
+  import { apiPost, apiDelete } from '$lib/utils/api'
   import CustomCategorySelector from '$lib/components/product/CustomCategorySelector.svelte'
   import { translate } from '$lib/i18n'
   import { generateSlug } from '$lib/utils/slugGenerator'
@@ -51,12 +52,34 @@
   let amountDisplay = $state(String(formData.amount))
 
   let categorySystems = $state<CategorySystem[]>([])
+  let newSystemName = $state('')
 
   $effect(() => {
     loadData<{ systems: CategorySystem[] }>('/api/_/category-systems').then((data) => {
       if (data?.systems) categorySystems = data.systems
     })
   })
+
+  async function addCategorySystem() {
+    const name = newSystemName.trim()
+    if (!name) return
+    const data = await apiPost<CategorySystem>('/api/_/category-systems', { name })
+    if (data?.result) {
+      categorySystems = [...categorySystems, data.result]
+      newSystemName = ''
+    }
+  }
+
+  async function deleteCategorySystem(id: string) {
+    const res = await apiDelete(`/api/_/category-systems/${id}`)
+    if (res?.success) {
+      categorySystems = categorySystems.filter((s) => s.id !== id)
+      if (formData.category_system_id === id) {
+        formData.category_system_id = null
+        formData.custom_category_id = null
+      }
+    }
+  }
 
   function handleAmountInput(event: Event) {
     const target = event.target as HTMLInputElement
@@ -218,8 +241,8 @@
 
         <div class="space-y-2">
           <p class="font-semibold">{t('products.categoryHeading')}</p>
-          {#if categorySystems.length > 0}
-            <div class="flex gap-2 flex-wrap">
+          <div class="flex gap-2 flex-wrap items-center">
+            {#if categorySystems.length > 0}
               <button
                 type="button"
                 class="px-3 py-1 text-sm rounded border transition-colors {formData.category_system_id == null ? 'bg-black text-white dark:bg-white dark:text-black border-black dark:border-white' : 'border-zinc-300 dark:border-zinc-600 hover:border-zinc-500'}"
@@ -228,16 +251,36 @@
                 {t('products.categorySystemShopify')}
               </button>
               {#each categorySystems.filter((s) => !s.is_shopify) as sys (sys.id)}
-                <button
-                  type="button"
-                  class="px-3 py-1 text-sm rounded border transition-colors {formData.category_system_id === sys.id ? 'bg-black text-white dark:bg-white dark:text-black border-black dark:border-white' : 'border-zinc-300 dark:border-zinc-600 hover:border-zinc-500'}"
-                  onclick={() => { formData.category_system_id = sys.id; formData.category_id = ''; formData.category_path = ''; formData.custom_category_id = null }}
-                >
-                  {sys.name}
-                </button>
+                <div class="flex items-center rounded border transition-colors {formData.category_system_id === sys.id ? 'bg-black text-white dark:bg-white dark:text-black border-black dark:border-white' : 'border-zinc-300 dark:border-zinc-600'}">
+                  <button
+                    type="button"
+                    class="px-3 py-1 text-sm"
+                    onclick={() => { formData.category_system_id = sys.id; formData.category_id = ''; formData.category_path = ''; formData.custom_category_id = null }}
+                  >{sys.name}</button>
+                  <button
+                    type="button"
+                    class="px-1 py-1 text-sm opacity-60 hover:opacity-100"
+                    onclick={(e) => { e.stopPropagation(); deleteCategorySystem(sys.id) }}
+                    aria-label="Delete {sys.name}"
+                  >✕</button>
+                </div>
               {/each}
+            {/if}
+            <div class="flex gap-1">
+              <input
+                type="text"
+                bind:value={newSystemName}
+                placeholder={t('settings.catSystemAdd')}
+                class="px-2 py-1 text-sm rounded border border-zinc-300 dark:border-zinc-600 bg-transparent focus:outline-none"
+                onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCategorySystem() } }}
+              />
+              <button
+                type="button"
+                class="px-3 py-1 text-sm rounded border border-zinc-300 dark:border-zinc-600 hover:border-zinc-500 transition-colors"
+                onclick={addCategorySystem}
+              >+</button>
             </div>
-          {/if}
+          </div>
           {#if formData.category_system_id == null}
             <CategorySearch
               bind:categoryId={formData.category_id}
