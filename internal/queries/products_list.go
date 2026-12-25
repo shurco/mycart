@@ -78,7 +78,8 @@ func (q *ProductQueries) productListSelect(private bool) string {
 	// on how a text column becomes a nested JSON value.
 	imageObj := d.JSONObject(
 		"'id', pi.id, 'name', pi.name, 'ext', pi.ext, " +
-			"'position', pi.position, 'is_representative', " + d.JSONBool("pi.is_representative"))
+			"'position', pi.position, 'is_representative', " + d.JSONBool("pi.is_representative") +
+			", 'url', pi.url")
 	// Wrap in subquery to ORDER BY before aggregation
 	imagesJSON := d.JSONAgg(imageObj)
 	variantsJSON := d.JSONAgg(d.JSONObject(

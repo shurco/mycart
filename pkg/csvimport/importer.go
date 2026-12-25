@@ -6,6 +6,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/shurco/mycart/internal/models"
 )
@@ -18,14 +19,27 @@ type Querier interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
+// ImageUploadFn uploads an image referenced by origURL to external storage and
+// returns the public URL the image is now reachable at. When nil, the original
+// URL is kept as-is in the database.
+type ImageUploadFn func(ctx context.Context, origURL string) (string, error)
+
 // CSVImporter handles CSV import operations
 type CSVImporter struct {
-	db Querier
+	db       Querier
+	s3Upload ImageUploadFn
 }
 
 // NewCSVImporter creates a new CSV importer
 func NewCSVImporter(db Querier) *CSVImporter {
 	return &CSVImporter{db: db}
+}
+
+// WithS3Uploader attaches an image uploader used during Import. The returned
+// importer is the same value with the uploader set.
+func (c *CSVImporter) WithS3Uploader(fn ImageUploadFn) *CSVImporter {
+	c.s3Upload = fn
+	return c
 }
 
 // Required CSV columns
@@ -156,10 +170,28 @@ func (c *CSVImporter) Import(ctx context.Context, products []models.Product) (*I
 				})
 			} else {
 				result.Imported++
+				c.insertImages(ctx, product)
 			}
 		}
 	}
 
 	result.TotalRows = len(products)
 	return result, nil
+}
+
+// insertImages stores product images in product_image. When s3Upload is set
+// and the orig_name looks like a URL, the image is uploaded to S3 first and
+// the returned public URL replaces the original URL.
+func (c *CSVImporter) insertImages(ctx context.Context, product models.Product) {
+	const q = `INSERT INTO product_image (id, product_id, name, ext, orig_name) VALUES (?, ?, ?, ?, ?)`
+	for _, img := range product.Images {
+		dest := img.OrigName
+		isURL := strings.HasPrefix(dest, "http://") || strings.HasPrefix(dest, "https://")
+		if c.s3Upload != nil && isURL {
+			if url, err := c.s3Upload(ctx, dest); err == nil {
+				dest = url
+			}
+		}
+		_, _ = c.db.ExecContext(ctx, q, img.ID, product.ID, img.Name, img.Ext, dest)
+	}
 }

@@ -121,7 +121,21 @@
     "youtube": "YouTube",
     "otherUrl": "Otro (URL)",
     "paymentProviders": "Proveedores de pago",
-    "displaySettings": "Ajustes de visualización"
+    "displaySettings": "Ajustes de visualización",
+    "s3": "Image Backend",
+    "s3Enabled": "Enable image backend",
+    "s3Endpoint": "Endpoint URL",
+    "s3Region": "Region",
+    "s3Bucket": "Bucket",
+    "s3AccessKey": "Access key",
+    "s3SecretKey": "Secret key",
+    "s3PublicUrl": "Public URL (base, optional)",
+    "s3TestConnection": "Test connection",
+    "s3SyncTitle": "Image Sync",
+    "s3SyncDesc": "Reconcile all product and description images with S3 storage.",
+    "s3CheckSync": "Check",
+    "s3RunSync": "Sync all",
+    "s3SyncResult": "Sync complete"
   },
   "branding": {
     "title": "Marca",
@@ -494,6 +508,7 @@
     "blockquote": "Cita",
     "toolbar": "Formato de texto",
     "horizontalRule": "Separador",
-    "clearFormatting": "Borrar formato"
+    "clearFormatting": "Borrar formato",
+    "insertImage": "Insert image"
   }
 }

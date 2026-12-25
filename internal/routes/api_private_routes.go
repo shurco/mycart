@@ -39,6 +39,7 @@ func ApiPrivateRoutes(c *fiber.App) {
 
 	test := c.Group("/api/_/test", middleware.JWTProtected())
 	test.Get("/letter/:letter_name", handlers.TestLetter)
+	test.Post("/storage", handlers.TestS3Config)
 
 	pages := c.Group("/api/_/pages", middleware.JWTProtected())
 	pages.Get("/", handlers.Pages)
@@ -72,6 +73,13 @@ func ApiPrivateRoutes(c *fiber.App) {
 	product.Delete("/:product_id<len(15)>/image/:image_id<len(15)>", handlers.DeleteProductImage)
 	product.Post("/:product_id<len(15)>/images/reorder", handlers.ReorderProductImages)
 	product.Post("/:product_id<len(15)>/images/:image_id<len(15)>/representative", handlers.SetProductRepresentativeImage)
+
+	// editor image upload — returns a URL for use in Tiptap content
+	c.Post("/api/_/image/upload", middleware.JWTProtected(), handlers.UploadEditorImage)
+
+	// image sync — reconcile local uploads with S3 storage
+	c.Get("/api/_/image/sync/status", middleware.JWTProtected(), handlers.CheckImageSync)
+	c.Post("/api/_/image/sync", middleware.JWTProtected(), handlers.RunImageSync)
 
 	// carts
 	carts := c.Group("/api/_/carts", middleware.JWTProtected())

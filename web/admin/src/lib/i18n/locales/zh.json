@@ -121,7 +121,21 @@
     "youtube": "YouTube",
     "otherUrl": "其他 (URL)",
     "paymentProviders": "支付提供商",
-    "displaySettings": "显示设置"
+    "displaySettings": "显示设置",
+    "s3": "Image Backend",
+    "s3Enabled": "Enable image backend",
+    "s3Endpoint": "Endpoint URL",
+    "s3Region": "Region",
+    "s3Bucket": "Bucket",
+    "s3AccessKey": "Access key",
+    "s3SecretKey": "Secret key",
+    "s3PublicUrl": "Public URL (base, optional)",
+    "s3TestConnection": "Test connection",
+    "s3SyncTitle": "Image Sync",
+    "s3SyncDesc": "Reconcile all product and description images with S3 storage.",
+    "s3CheckSync": "Check",
+    "s3RunSync": "Sync all",
+    "s3SyncResult": "Sync complete"
   },
   "branding": {
     "title": "品牌",
@@ -494,6 +508,7 @@
     "blockquote": "引用",
     "toolbar": "文本格式",
     "horizontalRule": "分隔线",
-    "clearFormatting": "清除格式"
+    "clearFormatting": "清除格式",
+    "insertImage": "Insert image"
   }
 }

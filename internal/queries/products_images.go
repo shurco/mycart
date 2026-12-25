@@ -19,6 +19,20 @@ type productImage struct {
 	ID   string
 	Name string
 	Ext  string
+	URL  string
+}
+
+// UnsyncedImage holds minimal data needed to upload a gallery image to S3.
+type UnsyncedImage struct {
+	ID   string
+	Name string
+	Ext  string
+}
+
+// ProductDescRow holds a product's ID and HTML description for image scanning.
+type ProductDescRow struct {
+	ID   string
+	Desc string
 }
 
 // ProductImages orchestrates overall image retrieval process
@@ -32,7 +46,7 @@ func (q *ProductQueries) ProductImages(ctx context.Context, id string) (*[]model
 
 // fetchProductImages performs database query to get image(s) for a product
 func (q *ProductQueries) fetchProductImages(ctx context.Context, id string) ([]productImage, error) {
-	query := `SELECT id, name, ext FROM product_image WHERE product_id = ?`
+	query := `SELECT id, name, ext, url FROM product_image WHERE product_id = ?`
 	rows, err := q.DB.QueryContext(ctx, query, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -45,7 +59,7 @@ func (q *ProductQueries) fetchProductImages(ctx context.Context, id string) ([]p
 	var images []productImage
 	for rows.Next() {
 		var img productImage
-		if err := rows.Scan(&img.ID, &img.Name, &img.Ext); err != nil {
+		if err := rows.Scan(&img.ID, &img.Name, &img.Ext, &img.URL); err != nil {
 			return nil, err
 		}
 		images = append(images, img)
@@ -61,6 +75,7 @@ func (q *ProductQueries) mapToModelFiles(images []productImage) *[]models.File {
 			ID:   img.ID,
 			Name: img.Name,
 			Ext:  img.Ext,
+			URL:  img.URL,
 		}
 	}
 	return &result
@@ -154,4 +169,58 @@ func (q *ProductQueries) deleteImageFiles(name, ext string) error {
 	}
 
 	return nil
+}
+
+// UpdateImageURL stores the S3 public URL for a product image.
+func (q *ProductQueries) UpdateImageURL(ctx context.Context, imageID, url string) error {
+	_, err := q.DB.ExecContext(ctx,
+		`UPDATE product_image SET url = ? WHERE id = ?`,
+		url, imageID,
+	)
+	return err
+}
+
+// UnsyncedProductImages returns gallery images that have no S3 URL yet.
+func (q *ProductQueries) UnsyncedProductImages(ctx context.Context) ([]UnsyncedImage, error) {
+	rows, err := q.DB.QueryContext(ctx,
+		`SELECT id, name, ext FROM product_image WHERE url = ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var imgs []UnsyncedImage
+	for rows.Next() {
+		var i UnsyncedImage
+		if err := rows.Scan(&i.ID, &i.Name, &i.Ext); err != nil {
+			return nil, err
+		}
+		imgs = append(imgs, i)
+	}
+	return imgs, rows.Err()
+}
+
+// ProductDescriptions returns all non-deleted product IDs and HTML descriptions.
+func (q *ProductQueries) ProductDescriptions(ctx context.Context) ([]ProductDescRow, error) {
+	rows, err := q.DB.QueryContext(ctx,
+		`SELECT id, "desc" FROM product WHERE deleted = FALSE`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []ProductDescRow
+	for rows.Next() {
+		var r ProductDescRow
+		if err := rows.Scan(&r.ID, &r.Desc); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// UpdateProductDescription replaces the HTML description of a product.
+func (q *ProductQueries) UpdateProductDescription(ctx context.Context, productID, desc string) error {
+	_, err := q.DB.ExecContext(ctx,
+		`UPDATE product SET "desc" = ? WHERE id = ?`, desc, productID)
+	return err
 }

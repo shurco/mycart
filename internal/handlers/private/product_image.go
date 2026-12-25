@@ -13,6 +13,7 @@ import (
 	"github.com/shurco/mycart/internal/queries"
 	"github.com/shurco/mycart/pkg/imageutil"
 	"github.com/shurco/mycart/pkg/logging"
+	"github.com/shurco/mycart/pkg/s3"
 	"github.com/shurco/mycart/pkg/webutil"
 )
 
@@ -144,6 +145,25 @@ func AddProductImage(c fiber.Ctx) error {
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
+	}
+
+	// If S3 is enabled, upload the image and store the URL.
+	// S3 failure is non-fatal — the local file is already saved.
+	if s3cfg, s3err := queries.GetSettingByGroup[models.S3](c.Context(), db); s3err == nil && s3cfg.Enabled {
+		if client, s3err := s3.New(s3.Config(*s3cfg)); s3err == nil {
+			if f, s3err := os.Open(filePath); s3err == nil {
+				key := fmt.Sprintf("products/%s.%s", fileUUID, fileExt)
+				if publicURL, s3err := client.Upload(c.Context(), key, f, "image/"+fileExt); s3err == nil {
+					_ = db.UpdateImageURL(c.Context(), addedImage.ID, publicURL)
+					addedImage.URL = publicURL
+				} else {
+					log.ErrorStack(s3err)
+				}
+				_ = f.Close()
+			}
+		} else {
+			log.ErrorStack(s3err)
+		}
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Image added", addedImage)

@@ -7,17 +7,19 @@ export type ImageSize = 'sm' | 'md' | 'lg'
 export interface ImageData {
   name: string
   ext: string
+  url?: string
 }
 
 /**
- * Gets product image URL
- * @param image - Image data or null
- * @param size - Image size (sm, md, lg)
- * @returns Image URL or placeholder path
+ * Gets product image URL. When an S3 URL is stored, returns it directly.
+ * Size variants only exist for locally-stored files.
  */
 export function getProductImageUrl(image: ImageData | null | undefined, size: ImageSize = 'md'): string {
   if (!image) {
     return '/assets/img/noimage.png'
+  }
+  if (image.url) {
+    return image.url
   }
   return `/uploads/${image.name}_${size}.${image.ext}`
 }

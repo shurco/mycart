@@ -141,6 +141,12 @@ func ProductRepresentativeImage(c fiber.Ctx) error {
 		repImage = &product.Images[0]
 	}
 
+	// If the image has an S3 URL, redirect instead of serving locally.
+	// 302 (default) so clients don't cache if the URL ever changes.
+	if repImage.URL != "" {
+		return c.Redirect().To(repImage.URL)
+	}
+
 	// Build file path
 	uploadsDir := "./lc_uploads"
 	imagePath := filepath.Join(uploadsDir, fmt.Sprintf("%s.%s", repImage.Name, repImage.Ext))

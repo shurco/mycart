@@ -44,10 +44,10 @@
       <tr class:opacity-30={!product.active} data-testid="product-row">
         <td>
           {#if product.images && product.images.length > 0}
-            <a href="/uploads/{product.images[0].name}.{product.images[0].ext}" target="_blank">
+            <a href={product.images[0].url || `/uploads/${product.images[0].name}.${product.images[0].ext}`} target="_blank">
               <img
                 style="width: 100%; max-width: 80px"
-                src="/uploads/{product.images[0].name}_sm.{product.images[0].ext}"
+                src={product.images[0].url || `/uploads/${product.images[0].name}_sm.${product.images[0].ext}`}
                 alt={product.name}
                 loading="lazy"
               />

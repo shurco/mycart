@@ -48,7 +48,8 @@ func (q *ProductQueries) productDetailQuery(private bool) string {
 	// aggregated JSON against a literal — and PostgreSQL and SQLite format that
 	// same JSON differently. A subquery simply yields NULL instead.
 	imageObj := d.JSONObject("'id', pi.id, 'name', pi.name, 'ext', pi.ext, " +
-		"'position', pi.position, 'is_representative', " + d.JSONBool("pi.is_representative"))
+		"'position', pi.position, 'is_representative', " + d.JSONBool("pi.is_representative") +
+		", 'url', pi.url")
 	// Wrap in subquery to ORDER BY before aggregation
 	imagesJSON := d.JSONAgg(imageObj)
 
