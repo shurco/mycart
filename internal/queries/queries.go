@@ -29,6 +29,7 @@ type Base struct {
 	CartQueries
 	CustomerQueries
 	CategoryQueries
+	SEOQueries
 }
 
 // NewBase wires every query group to conn.
@@ -43,6 +44,7 @@ func NewBase(conn *database.Conn) *Base {
 		CartQueries:     CartQueries{DB: conn},
 		CustomerQueries: CustomerQueries{DB: conn},
 		CategoryQueries: CategoryQueries{DB: conn},
+		SEOQueries:      SEOQueries{DB: conn},
 	}
 }
 
