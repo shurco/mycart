@@ -39,6 +39,8 @@ func (q *SettingQueries) GroupFieldMap(settings any) map[string]any {
 		return accountFields(s)
 	case *models.S3:
 		return s3Fields(s)
+	case *models.WAF:
+		return wafFields(s)
 	default:
 		return nil
 	}
@@ -196,5 +198,16 @@ func accountFields(s *models.Account) map[string]any {
 	return map[string]any{
 		"account_enabled":          &s.Enabled,
 		"account_jwt_expire_hours": &s.ExpireHours,
+	}
+}
+
+// wafFields maps the keys of the WAF setting group to its fields.
+func wafFields(s *models.WAF) map[string]any {
+	return map[string]any{
+		"waf_enabled":       &s.Enabled,
+		"waf_mode":          &s.Mode,
+		"waf_crs":           &s.CRS,
+		"waf_paranoia":      &s.Paranoia,
+		"waf_refresh_hours": &s.RefreshHours,
 	}
 }

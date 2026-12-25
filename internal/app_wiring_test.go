@@ -20,7 +20,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/mycart/internal/database"
+	"github.com/shurco/mycart/internal/models"
+	"github.com/shurco/mycart/internal/queries"
 	"github.com/shurco/mycart/internal/testutil"
+	"github.com/shurco/mycart/internal/waf"
 	"github.com/shurco/mycart/pkg/logging"
 )
 
@@ -454,4 +457,36 @@ func TestStartHTTPS(t *testing.T) {
 	if strings.Contains(string(out), "returned instead of exiting") {
 		t.Error("startHTTPS returned after a failed listen; it must exit")
 	}
+}
+
+// With the WAF on, it sits in front of the routes: an attack never reaches the
+// handler, a harmless request does, and the IP lists are mounted the same way.
+func TestSetupFiberApp_WAFInFrontOfRoutes(t *testing.T) {
+	t.Cleanup(testutil.SetupTestDB(t))
+
+	setLogger(logging.New())
+	t.Cleanup(func() { setLogger(logging.New()) })
+
+	if err := queries.DB().UpdateSettingByGroup(t.Context(), &models.WAF{Enabled: true, Mode: models.WAFModeBlock}); err != nil {
+		t.Fatal(err)
+	}
+	m := waf.New(t.TempDir(), queries.DB(), nil)
+	waf.SetDefault(m)
+	t.Cleanup(func() { waf.SetDefault(nil) })
+	if err := m.Apply(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	app, err := setupFiberApp(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.Shutdown() })
+	setupRoutes(app, false)
+
+	resp := testutil.DoRequest(t, app, http.MethodGet, "/api/products", "", "")
+	testutil.AssertStatus(t, resp, http.StatusOK)
+
+	resp = testutil.DoRequest(t, app, http.MethodGet, "/api/products?id=1%27%20OR%201%3D1--", "", "")
+	testutil.AssertStatus(t, resp, http.StatusForbidden)
 }
