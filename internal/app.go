@@ -16,6 +16,7 @@ import (
 	"github.com/shurco/mycart/internal/queries"
 	"github.com/shurco/mycart/internal/routes"
 	"github.com/shurco/mycart/internal/seo"
+	"github.com/shurco/mycart/internal/waf"
 	"github.com/shurco/mycart/pkg/logging"
 )
 
@@ -67,6 +68,13 @@ func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bo
 	// Load CDN rules on startup.
 	loadCDNRules()
 
+	// The WAF has to exist before the app is built: its middleware is mounted
+	// ahead of every route. A rule set that fails to load is logged and the
+	// shop starts without the WAF rather than not starting at all.
+	wafCtx, stopWAF := context.WithCancel(context.Background())
+	defer stopWAF()
+	startWAF(wafCtx)
+
 	app, err := setupFiberApp(noSite)
 	if err != nil {
 		return err
@@ -80,6 +88,17 @@ func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bo
 	}
 
 	return startHTTP(mainAddr, app)
+}
+
+// startWAF creates the process-wide WAF manager, applies the stored settings and
+// starts the IP list refresher.
+func startWAF(ctx context.Context) {
+	m := waf.New(database.DirBase+"/waf", queries.DB(), nil)
+	waf.SetDefault(m)
+	if err := m.Apply(ctx); err != nil {
+		logger().Error().Err(err).Msg("waf disabled: could not load")
+	}
+	go m.Run(ctx)
 }
 
 // determineSchemaAndAddr determines the schema and main address based on the provided parameters.
@@ -109,6 +128,12 @@ func setupFiberApp(noSite bool) (*fiber.App, error) {
 
 	app := fiber.New(config)
 	middleware.Fiber(app, logger().Logger)
+
+	// After the access log and recover, before any route, so every request,
+	// API and static assets alike, is inspected while the WAF is active.
+	if m := waf.Default(); m != nil {
+		app.Use(m.Middleware())
+	}
 
 	return app, nil
 }

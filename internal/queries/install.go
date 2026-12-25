@@ -50,7 +50,7 @@ func (q *InstallQueries) Install(ctx context.Context, i *models.Install) error {
 	if err != nil {
 		return err
 	}
-	jwt_secret, err := security.NewToken(passwordHash)
+	jwt_secret, err := security.NewSigningKey()
 	if err != nil {
 		return err
 	}
@@ -71,6 +71,23 @@ func (q *InstallQueries) Install(ctx context.Context, i *models.Install) error {
 
 	for key, value := range settings {
 		if _, err := stmt.ExecContext(ctx, value, key); err != nil {
+			return err
+		}
+	}
+
+	// A new shop starts with the WAF watching: it logs what it would block and
+	// blocks nothing, so it cannot hurt the shop before the operator has seen
+	// its reports. Installations that predate the WAF keep it off.
+	upsert, err := tx.PrepareContext(ctx, `
+		INSERT INTO setting (id, key, value) VALUES (?, ?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value
+	`)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = upsert.Close() }()
+	for key, value := range map[string]string{"waf_enabled": "true", "waf_mode": models.WAFModeDetection} {
+		if _, err := upsert.ExecContext(ctx, security.RandomString(), key, value); err != nil {
 			return err
 		}
 	}

@@ -39,6 +39,8 @@ func (q *SettingQueries) GroupFieldMap(settings any) map[string]any {
 		return accountFields(s)
 	case *models.SEO:
 		return seoFields(s)
+case *models.WAF:
+		return wafFields(s)
 	default:
 		return nil
 	}
@@ -203,5 +205,16 @@ func seoFields(s *models.SEO) map[string]any {
 		"seo_openapi_exclude": &s.OpenAPIExclude,
 		"seo_cdn_enabled":     &s.CDNEnabled,
 		"seo_cdn_rules":       &s.CDNRules,
+	}
+}
+
+// wafFields maps the keys of the WAF setting group to its fields.
+func wafFields(s *models.WAF) map[string]any {
+	return map[string]any{
+		"waf_enabled":       &s.Enabled,
+		"waf_mode":          &s.Mode,
+		"waf_crs":           &s.CRS,
+		"waf_paranoia":      &s.Paranoia,
+		"waf_refresh_hours": &s.RefreshHours,
 	}
 }

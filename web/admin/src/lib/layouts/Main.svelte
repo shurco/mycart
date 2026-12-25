@@ -6,6 +6,7 @@
   import { systemStore } from '$lib/stores/system'
   import { paymentSettingsStore } from '$lib/stores/payment'
   import { apiGet, apiPost } from '$lib/utils/api'
+  import { accessToken } from '$lib/stores/auth'
   import SvgIcon from '$lib/components/SvgIcon.svelte'
   import LanguageSelect from '$lib/components/LanguageSelect.svelte'
   import { translate } from '$lib/i18n'
@@ -59,6 +60,7 @@
     event.preventDefault()
     const res = await apiPost('/api/sign/out')
     if (res?.success) {
+      accessToken.set(null)
       goto(`${base}/signin`)
     }
   }
@@ -82,6 +84,7 @@
           path: `${base}/settings/webhook`,
           meta: { ico: 'webhook', title: () => t('settings.webhook') }
         },
+        { name: 'settingsWaf', path: `${base}/settings/waf`, meta: { ico: 'lock-closed', title: () => t('settings.waf') } },
         { name: 'settingsAccount', path: `${base}/settings/account`, meta: { ico: 'user', title: () => t('settings.customer') } },
         { name: 'settingsBranding', path: `${base}/settings/branding`, meta: { ico: 'pencil', title: () => t('settings.branding') } },
         { name: 'settingsSocials', path: `${base}/settings/socials`, meta: { ico: 'user-group', title: () => t('settings.social') } },

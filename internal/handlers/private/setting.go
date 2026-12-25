@@ -185,6 +185,9 @@ var groupOnlySettingKeys = []string{
 	"branding_logo",
 	"branding_favicon",
 	"branding_tagline",
+	// The WAF's list sources are managed through its own endpoints, which
+	// download and validate them.
+	"waf_iplists",
 }
 
 // UpdateSetting updates a setting value by key.
@@ -250,6 +253,9 @@ func UpdateSetting(c fiber.Ctx) error {
 	if settingKey == "password" {
 		password := request.(*models.Password)
 		if err := db.UpdatePassword(c.Context(), password); err != nil {
+			if errors.Is(err, errors.ErrWrongPassword) || errors.Is(err, errors.ErrUserNotFound) {
+				return webutil.StatusBadRequest(c, err.Error())
+			}
 			log.ErrorStack(err)
 			return webutil.StatusInternalServerError(c)
 		}

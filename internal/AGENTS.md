@@ -18,6 +18,7 @@ Private application code. Not importable outside this module.
 | `queries/` | All SQL lives here. One file per logical domain. Written in one portable dialect; the wrapper translates it. |
 | `routes/` | Router wiring + SPA fallback. |
 | `mailer/` | SMTP + templated email rendering. |
+| `waf/` | Coraza WAF (OWASP CRS + LTS compiled in): manager, generated `lc_base/waf/main.conf`, IP list downloader with SSRF guard. Mounted ahead of all routes in `setupFiberApp`; admin API under `/api/_/settings/waf*`. |
 | `webhook/` | Outbound webhook dispatch. |
 | `testutil/` | Database fixture (SQLite or PostgreSQL) + Fiber harness. |
 

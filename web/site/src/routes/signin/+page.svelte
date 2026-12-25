@@ -4,6 +4,7 @@
   import { goto } from '$app/navigation'
   import { apiPost } from '$lib/utils/api'
   import { cabinetAvailable } from '$lib/utils/cabinet'
+  import { accessToken } from '$lib/stores/auth'
   import { customerErrorKey } from '$lib/utils/customerErrors'
   import { handleNavigation } from '$lib/utils/navigation'
   import CabinetUnavailable from '$lib/components/CabinetUnavailable.svelte'
@@ -40,6 +41,7 @@
     busy = false
 
     if (res.success) {
+      accessToken.set(res.result?.access_token ?? null)
       goto('/account')
       return
     }

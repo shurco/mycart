@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { get } from 'svelte/store'
   import { FormButton, SvgIcon } from '$lib/components'
   import { translate } from '$lib/i18n'
   import { showMessage } from '$lib/utils'
+  import { apiPost } from '$lib/utils/api'
+  import { accessToken } from '$lib/stores/auth'
 
   let t = $derived($translate)
 
@@ -32,29 +34,16 @@
       showMessage(t('products.csv.noFileSelected'), 'connextError')
       return
     }
-
     const formData = new FormData()
     formData.append('file', selectedFile)
-
-    try {
-      importing = true
-      const response = await fetch('/api/_/products/import/preview', {
-        method: 'POST',
-        body: formData
-      })
-
-      const data = await response.json()
-
-      if (response.ok) {
-        previewResult = data.result
-        showPreview = true
-      } else {
-        showMessage(data.message || t('products.csv.previewFailed'), 'connextError')
-      }
-    } catch {
-      showMessage(t('products.csv.previewFailed'), 'connextError')
-    } finally {
-      importing = false
+    importing = true
+    const res = await apiPost('/api/_/products/import/preview', formData)
+    importing = false
+    if (res.success) {
+      previewResult = res.result
+      showPreview = true
+    } else {
+      showMessage(res.message || t('products.csv.previewFailed'), 'connextError')
     }
   }
 
@@ -63,45 +52,31 @@
       showMessage(t('products.csv.noFileSelected'), 'connextError')
       return
     }
-
     const formData = new FormData()
     formData.append('file', selectedFile)
-
-    try {
-      importing = true
-      const response = await fetch('/api/_/products/import', {
-        method: 'POST',
-        body: formData
-      })
-
-      const data = await response.json()
-
-      if (response.ok) {
-        showMessage(t('products.csv.importSuccess', { count: data.result.imported }), 'connextSuccess')
-        selectedFile = null
-        previewResult = null
-        showPreview = false
-
-        // Reset file input
-        const fileInput = document.getElementById('csv-file-input') as HTMLInputElement
-        if (fileInput) fileInput.value = ''
-
-        onImportComplete?.()
-      } else {
-        showMessage(data.message || t('products.csv.importFailed'), 'connextError')
-      }
-    } catch {
-      showMessage(t('products.csv.importFailed'), 'connextError')
-    } finally {
-      importing = false
+    importing = true
+    const res = await apiPost('/api/_/products/import', formData)
+    importing = false
+    if (res.success) {
+      showMessage(t('products.csv.importSuccess', { count: res.result.imported }), 'connextSuccess')
+      selectedFile = null
+      previewResult = null
+      showPreview = false
+      const fileInput = document.getElementById('csv-file-input') as HTMLInputElement
+      if (fileInput) fileInput.value = ''
+      onImportComplete?.()
+    } else {
+      showMessage(res.message || t('products.csv.importFailed'), 'connextError')
     }
   }
 
   async function handleExport() {
     try {
       exporting = true
+      const token = get(accessToken)
       const response = await fetch('/api/_/products/export', {
-        method: 'GET'
+        method: 'GET',
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
       })
 
       if (response.ok) {
