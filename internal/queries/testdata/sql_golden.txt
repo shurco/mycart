@@ -90,6 +90,8 @@ SELECT COUNT(DISTINCT product.id) FROM product
 				product.category_path,
 				product.category_system_id,
 				product.custom_category_id,
+				product.custom_category_path,
+				product.custom_category_name_path,
 				(SELECT json_group_array(json_object('id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position, 'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END)) FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as images,
 				strftime('%s', product.created),
 				strftime('%s', product.updated)
@@ -118,6 +120,8 @@ SELECT COUNT(DISTINCT product.id) FROM product
 				product.category_path,
 				product.category_system_id,
 				product.custom_category_id,
+				product.custom_category_path,
+				product.custom_category_name_path,
 				(SELECT json_group_array(json_object('id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position, 'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END)) FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as images,
 				strftime('%s', product.created),
 				strftime('%s', product.updated)
@@ -198,8 +202,8 @@ SELECT COUNT(*) FROM cart
 
 			INSERT INTO product (
 					id, name, amount, slug, metadata, attribute, brief, "desc", digital,
-					quantity, sku, seo, category_id, category_path, category_system_id, custom_category_id, active
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					quantity, sku, seo, category_id, category_path, category_system_id, custom_category_id, custom_category_path, custom_category_name_path, active
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			RETURNING strftime('%s', created)
 	
 ---
@@ -220,6 +224,8 @@ SELECT COUNT(*) FROM cart
 			category_path = ?,
 			category_system_id = ?,
 			custom_category_id = ?,
+			custom_category_path = ?,
+			custom_category_name_path = ?,
 			updated = CURRENT_TIMESTAMP
 		WHERE id = ?
 	
