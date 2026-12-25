@@ -122,7 +122,23 @@
     "otherUrl": "Sonstiges (URL)",
     "paymentProviders": "Zahlungsanbieter",
     "displaySettings": "Anzeigeeinstellungen",
+
+    "s3": "Bild-Backend",
+    "s3Enabled": "Bild-Backend aktivieren",
+    "s3Endpoint": "Endpunkt-URL",
+    "s3Region": "Region",
+    "s3Bucket": "Bucket",
+    "s3AccessKey": "Zugriffsschlüssel",
+    "s3SecretKey": "Geheimschlüssel",
+    "s3PublicUrl": "Öffentliche URL (Basis, optional)",
+    "s3TestConnection": "Verbindung testen",
+    "s3SyncTitle": "Bild-Synchronisierung",
+    "s3SyncDesc": "Alle Produkt- und Beschreibungsbilder mit dem S3-Speicher abgleichen.",
+    "s3CheckSync": "Prüfen",
+    "s3RunSync": "Alle synchronisieren",
+    "s3SyncResult": "Synchronisierung abgeschlossen",
     "waf": "Firewall (WAF)"
+
   },
   "branding": {
     "title": "Marke",
@@ -495,7 +511,10 @@
     "blockquote": "Zitat",
     "toolbar": "Textformatierung",
     "horizontalRule": "Trennlinie",
-    "clearFormatting": "Formatierung entfernen"
+
+    "clearFormatting": "Formatierung entfernen",
+    "insertImage": "Insert image"
+
   },
   "waf": {
     "title": "Firewall (WAF)",
@@ -571,5 +590,6 @@
     "settingsDesc": "Anfragen mit dem OWASP Core Rule Set prüfen. Siehe",
     "statusUpdated": "Firewall-Status aktualisiert",
     "listErrorPrefix": "⚠"
+
   }
 }

@@ -103,6 +103,7 @@ type File struct {
 	OrigName         string `json:"orig_name,omitempty"`
 	Position         int    `json:"position"`
 	IsRepresentative bool   `json:"is_representative"`
+	URL              string `json:"url,omitempty"` // S3 public URL; empty when stored locally only
 }
 
 // Validate is ...

@@ -122,7 +122,23 @@
     "otherUrl": "Autre (URL)",
     "paymentProviders": "Fournisseurs de paiement",
     "displaySettings": "Paramètres d'affichage",
+
+    "s3": "Backend d'images",
+    "s3Enabled": "Activer le backend d'images",
+    "s3Endpoint": "URL du point de terminaison",
+    "s3Region": "Région",
+    "s3Bucket": "Bucket",
+    "s3AccessKey": "Clé d'accès",
+    "s3SecretKey": "Clé secrète",
+    "s3PublicUrl": "URL publique (base, optionnel)",
+    "s3TestConnection": "Tester la connexion",
+    "s3SyncTitle": "Synchronisation des images",
+    "s3SyncDesc": "Réconcilier toutes les images de produits et de descriptions avec le stockage S3.",
+    "s3CheckSync": "Vérifier",
+    "s3RunSync": "Tout synchroniser",
+    "s3SyncResult": "Synchronisation terminée",
     "waf": "Pare-feu (WAF)"
+
   },
   "branding": {
     "title": "Image de marque",
@@ -495,7 +511,10 @@
     "blockquote": "Citation",
     "toolbar": "Mise en forme",
     "horizontalRule": "Séparateur",
-    "clearFormatting": "Effacer la mise en forme"
+
+    "clearFormatting": "Effacer la mise en forme",
+    "insertImage": "Insert image"
+
   },
   "waf": {
     "title": "Pare-feu (WAF)",
@@ -571,5 +590,6 @@
     "settingsDesc": "Inspecter les requêtes avec l'ensemble de règles OWASP Core. Voir",
     "statusUpdated": "Statut du pare-feu mis à jour",
     "listErrorPrefix": "⚠"
+
   }
 }

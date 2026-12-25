@@ -3,9 +3,11 @@
   import { Editor } from '@tiptap/core'
   import StarterKit from '@tiptap/starter-kit'
   import Placeholder from '@tiptap/extension-placeholder'
+  import Image from '@tiptap/extension-image'
   import IconButton from './IconButton.svelte'
   import { translate } from '$lib/i18n'
   import { ACTION_GROUPS, ACTIONS, shortcutLabel, type EditorAction } from './editorActions'
+  import { apiPost } from '$lib/utils/api'
 
   // Reactive translation function
   let t = $derived($translate)
@@ -27,6 +29,22 @@
 
   let editor: Editor | null = $state(null)
   let editorElement: HTMLElement | undefined = $state()
+  let imageInput: HTMLInputElement | undefined = $state()
+
+  async function handleImageUpload(event: Event) {
+    const file = (event.target as HTMLInputElement).files?.[0]
+    if (!file || !editor) return
+
+    const form = new FormData()
+    form.append('document', file)
+
+    const res = await apiPost('/api/_/image/upload', form)
+    if (res?.result?.url) {
+      editor.chain().focus().setImage({ src: res.result.url }).run()
+    }
+    // Reset so the same file can be re-selected.
+    if (imageInput) imageInput.value = ''
+  }
 
   // ProseMirror owns the truth about what is toggled and what can still be
   // undone; this mirror is what carries it into the toolbar. Without it the
@@ -71,7 +89,8 @@
         StarterKit,
         Placeholder.configure({
           placeholder: placeholder
-        })
+        }),
+        Image.configure({ inline: false, allowBase64: false })
       ],
       content: modelValue,
       editable: !readonly,
@@ -115,8 +134,21 @@
           />
         {/each}
       {/each}
+      <span class="editor-divider" aria-hidden="true"></span>
+      <IconButton
+        ico="photo"
+        label={t('editor.insertImage')}
+        onclick={() => imageInput?.click()}
+      />
     </div>
   {/if}
+  <input
+    bind:this={imageInput}
+    type="file"
+    accept="image/png,image/jpeg"
+    class="hidden"
+    onchange={handleImageUpload}
+  />
   <article class="editor-surface" bind:this={editorElement} {id}></article>
 </div>
 

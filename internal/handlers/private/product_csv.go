@@ -1,7 +1,10 @@
 package handlers
 
 import (
+	"context"
 	"fmt"
+	"net/url"
+	"path"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -9,7 +12,9 @@ import (
 	"github.com/shurco/mycart/internal/models"
 	"github.com/shurco/mycart/internal/queries"
 	"github.com/shurco/mycart/pkg/csvimport"
+	"github.com/shurco/mycart/pkg/httpclient"
 	"github.com/shurco/mycart/pkg/logging"
+	"github.com/shurco/mycart/pkg/s3"
 	"github.com/shurco/mycart/pkg/webutil"
 )
 
@@ -88,6 +93,19 @@ func ImportProducts(c fiber.Ctx) error {
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusBadRequest(c, err.Error())
+	}
+
+	// Wire S3 image caching when storage is enabled.
+	s3cfg, err := queries.GetSettingByGroup[models.S3](c.Context(), db)
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+	if s3cfg.Enabled {
+		client, err := s3.New(s3.Config(*s3cfg))
+		if err == nil {
+			importer.WithS3Uploader(makeS3ImageUploader(client))
+		}
 	}
 
 	// Execute import
@@ -296,4 +314,27 @@ func escapeCSV(s string) string {
 	}
 
 	return "\"" + escaped + "\""
+}
+
+// makeS3ImageUploader returns a csvimport.ImageUploadFn that downloads a URL
+// with the shared HTTP client and uploads the body to S3.
+func makeS3ImageUploader(client *s3.Client) csvimport.ImageUploadFn {
+	hc := httpclient.New()
+	return func(ctx context.Context, origURL string) (string, error) {
+		resp, err := hc.Get(origURL)
+		if err != nil {
+			return "", fmt.Errorf("download %s: %w", origURL, err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+
+		contentType := resp.Header.Get("Content-Type")
+		if contentType == "" {
+			contentType = "image/jpeg"
+		}
+
+		u, _ := url.Parse(origURL)
+		key := "imports/" + path.Base(u.Path)
+
+		return client.Upload(ctx, key, resp.Body, contentType)
+	}
 }

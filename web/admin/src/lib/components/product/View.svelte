@@ -120,10 +120,10 @@
           <DetailList name={t('products.images')} grid={true}>
             {#each product.images as item (item.id)}
               <div>
-                <a href="/uploads/{item.name}.{item.ext}" target="_blank" aria-label={t('carts.viewFullSizeImage')}>
+                <a href={item.url || `/uploads/${item.name}.${item.ext}`} target="_blank" aria-label={t('carts.viewFullSizeImage')}>
                   <img
                     style="width: 100%; max-width: 150px"
-                    src="/uploads/{item.name}_sm.{item.ext}"
+                    src={item.url || `/uploads/${item.name}_sm.${item.ext}`}
                     alt="{product.name} - {item.name}"
                     loading="lazy"
                   />

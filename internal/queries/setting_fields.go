@@ -37,6 +37,8 @@ func (q *SettingQueries) GroupFieldMap(settings any) map[string]any {
 		return brandingFields(s)
 	case *models.Account:
 		return accountFields(s)
+	case *models.S3:
+		return s3Fields(s)
 	case *models.WAF:
 		return wafFields(s)
 	default:
@@ -170,6 +172,19 @@ func brandingFields(s *models.Branding) map[string]any {
 		"branding_logo":    &s.Logo,
 		"branding_favicon": &s.Favicon,
 		"branding_tagline": &s.Tagline,
+	}
+}
+
+// s3Fields maps the keys of the S3 storage setting group to its fields.
+func s3Fields(s *models.S3) map[string]any {
+	return map[string]any{
+		"s3_enabled":    &s.Enabled,
+		"s3_endpoint":   &s.Endpoint,
+		"s3_region":     &s.Region,
+		"s3_bucket":     &s.Bucket,
+		"s3_access_key": &s.AccessKey,
+		"s3_secret_key": &s.SecretKey,
+		"s3_public_url": &s.PublicURL,
 	}
 }
 

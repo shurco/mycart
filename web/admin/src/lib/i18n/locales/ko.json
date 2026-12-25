@@ -122,7 +122,23 @@
     "otherUrl": "기타 (URL)",
     "paymentProviders": "결제 제공업체",
     "displaySettings": "표시 설정",
+
+    "s3": "이미지 백엔드",
+    "s3Enabled": "이미지 백엔드 활성화",
+    "s3Endpoint": "엔드포인트 URL",
+    "s3Region": "리전",
+    "s3Bucket": "버킷",
+    "s3AccessKey": "액세스 키",
+    "s3SecretKey": "시크릿 키",
+    "s3PublicUrl": "공개 URL (기본, 선택사항)",
+    "s3TestConnection": "연결 테스트",
+    "s3SyncTitle": "이미지 동기화",
+    "s3SyncDesc": "모든 상품 및 설명 이미지를 S3 스토리지와 일치시킵니다.",
+    "s3CheckSync": "확인",
+    "s3RunSync": "전체 동기화",
+    "s3SyncResult": "동기화 완료",
     "waf": "방화벽 (WAF)"
+
   },
   "branding": {
     "title": "브랜딩",
@@ -495,7 +511,10 @@
     "blockquote": "인용",
     "toolbar": "텍스트 서식",
     "horizontalRule": "구분선",
-    "clearFormatting": "서식 지우기"
+
+    "clearFormatting": "서식 지우기",
+    "insertImage": "Insert image"
+
   },
   "waf": {
     "title": "방화벽 (WAF)",
@@ -571,5 +590,6 @@
     "settingsDesc": "OWASP Core Rule Set으로 요청을 검사합니다. 보기",
     "statusUpdated": "방화벽 상태 업데이트됨",
     "listErrorPrefix": "⚠"
+
   }
 }

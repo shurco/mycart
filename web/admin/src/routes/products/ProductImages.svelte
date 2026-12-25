@@ -65,7 +65,7 @@
   <SortableImage
     images={images.map(img => ({
       id: img.id,
-      url: `/uploads/${img.name}_sm.${img.ext}`,
+      url: img.url || `/uploads/${img.name}_sm.${img.ext}`,
       position: img.position || 0,
       is_representative: img.is_representative || false
     }))}

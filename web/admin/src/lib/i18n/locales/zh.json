@@ -122,7 +122,23 @@
     "otherUrl": "其他 (URL)",
     "paymentProviders": "支付提供商",
     "displaySettings": "显示设置",
+
+    "s3": "图片后端",
+    "s3Enabled": "启用图片后端",
+    "s3Endpoint": "终端节点 URL",
+    "s3Region": "区域",
+    "s3Bucket": "存储桶",
+    "s3AccessKey": "访问密钥",
+    "s3SecretKey": "私有密钥",
+    "s3PublicUrl": "公共 URL（基础，可选）",
+    "s3TestConnection": "测试连接",
+    "s3SyncTitle": "图片同步",
+    "s3SyncDesc": "将所有商品和描述图片与 S3 存储对齐。",
+    "s3CheckSync": "检查",
+    "s3RunSync": "全部同步",
+    "s3SyncResult": "同步完成",
     "waf": "防火墙 (WAF)"
+
   },
   "branding": {
     "title": "品牌",
@@ -495,7 +511,10 @@
     "blockquote": "引用",
     "toolbar": "文本格式",
     "horizontalRule": "分隔线",
-    "clearFormatting": "清除格式"
+
+    "clearFormatting": "清除格式",
+    "insertImage": "Insert image"
+
   },
   "waf": {
     "title": "防火墙 (WAF)",
@@ -571,5 +590,6 @@
     "settingsDesc": "使用 OWASP Core Rule Set 检查请求。查看",
     "statusUpdated": "防火墙状态已更新",
     "listErrorPrefix": "⚠"
+
   }
 }

@@ -122,7 +122,23 @@
     "otherUrl": "Іншае (URL)",
     "paymentProviders": "Правайдэры аплаты",
     "displaySettings": "Налады адлюстравання",
+
+    "s3": "Бэкэнд малюнкаў",
+    "s3Enabled": "Уключыць бэкэнд малюнкаў",
+    "s3Endpoint": "URL канечнай кропкі",
+    "s3Region": "Рэгіён",
+    "s3Bucket": "Вядро",
+    "s3AccessKey": "Ключ доступу",
+    "s3SecretKey": "Сакрэтны ключ",
+    "s3PublicUrl": "Публічны URL (базавы, неабавязкова)",
+    "s3TestConnection": "Тэставаць злучэнне",
+    "s3SyncTitle": "Сінхранізацыя малюнкаў",
+    "s3SyncDesc": "Звярыць усе малюнкі прадуктаў і апісанняў з сховішчам S3.",
+    "s3CheckSync": "Праверыць",
+    "s3RunSync": "Сінхранізаваць усё",
+    "s3SyncResult": "Сінхранізацыя завершана",
     "waf": "Брандмаўэр (WAF)"
+
   },
   "branding": {
     "title": "Брэнд",
@@ -495,7 +511,10 @@
     "blockquote": "Цытата",
     "toolbar": "Фарматаванне тэксту",
     "horizontalRule": "Раздзяляльнік",
-    "clearFormatting": "Ачысціць фарматаванне"
+
+    "clearFormatting": "Ачысціць фарматаванне",
+    "insertImage": "Insert image"
+
   },
   "waf": {
     "title": "Брандмаўэр (WAF)",
@@ -571,5 +590,6 @@
     "settingsDesc": "Правяраць запыты з дапамогай OWASP Core Rule Set. Гл.",
     "statusUpdated": "Статус брандмаўэра абноўлены",
     "listErrorPrefix": "⚠"
+
   }
 }
