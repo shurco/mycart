@@ -9,6 +9,7 @@ export interface SiteCategory {
   id: string
   name: string
   system_id: string
+  children?: SiteCategory[]
 }
 
 export interface CategorySystemGroup {
@@ -71,6 +72,8 @@ export interface Product {
   attributes?: ProductAttribute[]
   category_id?: string
   category_path?: string
+  custom_category_path?: string
+  custom_category_name_path?: string
   options?: ProductOption[]
   variants?: ProductVariant[]
   digital?: Digital

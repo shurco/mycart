@@ -62,9 +62,9 @@
         const subs = await fetchLevel(cat.id)
         if (subs.length > 0) {
           if (await drill(subs, cat.id)) {
-            // found in subs: push this level
-            stack = [...stack, { cats: subs, parentId: cat.id }]
-            breadcrumbIds = [...breadcrumbIds, cat.id]
+            // insert after root level so root→leaf order is preserved
+            stack = [stack[0], { cats: subs, parentId: cat.id }, ...stack.slice(1)]
+            breadcrumbIds = [cat.id, ...breadcrumbIds]
             return true
           }
         }

@@ -19,11 +19,22 @@ func (q *ProductQueries) AddProduct(ctx context.Context, product *models.Product
 		return nil, err
 	}
 
+	if product.CustomCategoryID != nil {
+		product.CustomCategoryPath, err = categoryAncestorPath(ctx, q.DB, *product.CustomCategoryID)
+		if err != nil {
+			return nil, fmt.Errorf("build custom category path: %w", err)
+		}
+		product.CustomCategoryNamePath, err = categoryAncestorNamePath(ctx, q.DB, *product.CustomCategoryID)
+		if err != nil {
+			return nil, fmt.Errorf("build custom category name path: %w", err)
+		}
+	}
+
 	query := fmt.Sprintf(`
 			INSERT INTO product (
 					id, name, amount, slug, metadata, attribute, brief, "desc", digital,
-					quantity, sku, seo, category_id, category_path, category_system_id, custom_category_id, active
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					quantity, sku, seo, category_id, category_path, category_system_id, custom_category_id, custom_category_path, custom_category_name_path, active
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			RETURNING %s
 	`, q.DB.Dialect().Epoch("created"))
 	stmt, err := q.DB.PrepareContext(ctx, query)
@@ -36,7 +47,7 @@ func (q *ProductQueries) AddProduct(ctx context.Context, product *models.Product
 		product.ID, product.Name, product.Amount, product.Slug,
 		metadata, attributes, product.Brief, product.Description, product.Digital.Type,
 		product.Quantity, skuOrNull(product.SKU), seo, product.CategoryID, product.CategoryPath,
-		product.CategorySystemID, product.CustomCategoryID, product.Active,
+		product.CategorySystemID, product.CustomCategoryID, product.CustomCategoryPath, product.CustomCategoryNamePath, product.Active,
 	).Scan(&product.Created)
 	if err != nil {
 		return nil, err
@@ -61,6 +72,20 @@ func (q *ProductQueries) UpdateProduct(ctx context.Context, product *models.Prod
 	metadata, attributes, seo, err := q.marshalProductJSON(product)
 	if err != nil {
 		return err
+	}
+
+	if product.CustomCategoryID != nil {
+		product.CustomCategoryPath, err = categoryAncestorPath(ctx, q.DB, *product.CustomCategoryID)
+		if err != nil {
+			return fmt.Errorf("build custom category path: %w", err)
+		}
+		product.CustomCategoryNamePath, err = categoryAncestorNamePath(ctx, q.DB, *product.CustomCategoryID)
+		if err != nil {
+			return fmt.Errorf("build custom category name path: %w", err)
+		}
+	} else {
+		product.CustomCategoryPath = ""
+		product.CustomCategoryNamePath = ""
 	}
 
 	// Start transaction for atomic updates
@@ -130,6 +155,8 @@ func (q *ProductQueries) updateProductMainFields(ctx context.Context, tx *databa
 			category_path = ?,
 			category_system_id = ?,
 			custom_category_id = ?,
+			custom_category_path = ?,
+			custom_category_name_path = ?,
 			updated = CURRENT_TIMESTAMP
 		WHERE id = ?
 	`)
@@ -154,6 +181,8 @@ func (q *ProductQueries) updateProductMainFields(ctx context.Context, tx *databa
 		product.CategoryPath,
 		product.CategorySystemID,
 		product.CustomCategoryID,
+		product.CustomCategoryPath,
+		product.CustomCategoryNamePath,
 		product.ID,
 	)
 	if err != nil {

@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import { page } from '$app/state'
   import { apiGet } from '$lib/utils/api'
-  import type { Product, ProductFilterDef, CategorySystemGroup } from '$lib/types/models'
+  import type { Product, ProductFilterDef, CategorySystemGroup, SiteCategory } from '$lib/types/models'
   import ProductCard from '$lib/components/ProductCard.svelte'
   import Pagination from '$lib/components/Pagination.svelte'
   import { translate, locale } from '$lib/i18n'
@@ -36,7 +36,9 @@
 
   // Custom category filter state
   let customCatGroups = $state<CategorySystemGroup[]>([])
-  let customCatFilter = $state<string | null>(null)
+  // breadcrumb path of selected IDs, root → leaf
+  let customCatPath = $state<string[]>([])
+  let customCatFilter = $derived(customCatPath.at(-1) ?? null)
 
   const CDN = 'https://cdn.jsdelivr.net/gh/nikescar/product-taxonomy@release/2026-08'
   const LOCALE_MAP: Record<string, string> = {
@@ -143,13 +145,27 @@
     loadProducts(1)
   }
 
-  function setCustomCatFilter(id: string) {
-    customCatFilter = customCatFilter === id ? null : id
+  function findInTree(cats: SiteCategory[] | null | undefined, id: string): SiteCategory | null {
+    for (const c of (cats ?? [])) {
+      if (c.id === id) return c
+      const found = findInTree(c.children ?? [], id)
+      if (found) return found
+    }
+    return null
+  }
+
+  function drillIntoCustomCat(cat: SiteCategory) {
+    customCatPath = [...customCatPath, cat.id]
+    loadProducts(1)
+  }
+
+  function navToCustomCatLevel(levelIndex: number) {
+    customCatPath = customCatPath.slice(0, levelIndex + 1)
     loadProducts(1)
   }
 
   function clearCustomCatFilter() {
-    customCatFilter = null
+    customCatPath = []
     loadProducts(1)
   }
 
@@ -198,8 +214,12 @@
     if (filtersRes.success && Array.isArray(filtersRes.result)) {
       filters = filtersRes.result
     }
+    console.debug('[cat] customCatRes raw', customCatRes)
     if (customCatRes.success && Array.isArray(customCatRes.result?.groups)) {
       customCatGroups = customCatRes.result.groups
+      console.debug('[cat] groups loaded', customCatGroups.length, JSON.stringify(customCatGroups.map(g => ({id:g.id,name:g.name,cats:g.categories?.length}))))
+    } else {
+      console.debug('[cat] groups load failed or empty', customCatRes)
     }
     availableIdsLoaded = true
 
@@ -259,18 +279,31 @@
     </div>
 
     {#each customCatGroups as group (group.id)}
-      {@const selectedCat = group.categories.find((c) => c.id === customCatFilter)}
-      {#if selectedCat}
+      {@const groupCats = group.categories ?? []}
+      {@const ownsPath = customCatPath.length === 0 || findInTree(groupCats, customCatPath[0]) !== null}
+      {@const currentCats = customCatPath.length > 0 && ownsPath
+        ? (findInTree(groupCats, customCatPath[customCatPath.length - 1])?.children ?? [])
+        : groupCats}
+      {#if customCatPath.length > 0 && ownsPath}
         <nav class="mb-4 flex flex-wrap items-center gap-1 text-xs font-black uppercase tracking-wider">
           <button onclick={clearCustomCatFilter} class="border-2 border-black px-2 py-0.5 hover:bg-black hover:text-white">✕ All</button>
-          <span class="text-gray-400">/</span>
-          <button onclick={clearCustomCatFilter} class="border-2 bg-black px-2 py-0.5 text-white border-transparent">{selectedCat.name}</button>
+          {#each customCatPath as pathId, i (pathId)}
+            {@const cat = findInTree(groupCats, pathId)}
+            {#if cat}
+              <span class="text-gray-400">/</span>
+              <button
+                onclick={() => navToCustomCatLevel(i)}
+                class="border-2 px-2 py-0.5 {i === customCatPath.length - 1 ? 'bg-black text-white border-transparent' : 'border-black hover:bg-yellow-300'}"
+              >{cat.name}</button>
+            {/if}
+          {/each}
         </nav>
-      {:else}
+      {/if}
+      {#if currentCats.length > 0}
         <div class="mb-4 flex flex-wrap gap-2">
-          {#each group.categories as cat (cat.id)}
+          {#each currentCats as cat (cat.id)}
             <button
-              onclick={() => setCustomCatFilter(cat.id)}
+              onclick={() => drillIntoCustomCat(cat)}
               class="border-2 border-black px-3 py-1 text-xs font-black uppercase tracking-wide hover:bg-yellow-300"
             >{cat.name}</button>
           {/each}

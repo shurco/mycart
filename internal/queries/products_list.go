@@ -214,9 +214,10 @@ func productListFilter(d interface{ JSONArrayAttrFilter(string) string }, privat
 	}
 
 	if customCatID != "" {
-		queryAddon += "AND product.custom_category_id = ? "
-		params = append(params, customCatID)
-		countParams = append(countParams, customCatID)
+		queryAddon += "AND (product.custom_category_path = ? OR product.custom_category_path LIKE ?) "
+		prefix := customCatID + " > %"
+		params = append(params, customCatID, prefix)
+		countParams = append(countParams, customCatID, prefix)
 	}
 
 	if len(idList) > 0 {

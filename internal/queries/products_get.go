@@ -72,6 +72,8 @@ func (q *ProductQueries) productDetailQuery(private bool) string {
 				product.category_path,
 				product.category_system_id,
 				product.custom_category_id,
+				product.custom_category_path,
+				product.custom_category_name_path,
 				(SELECT %s FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as images,
 				%s,
 				%s
@@ -97,7 +99,7 @@ func (q *ProductQueries) productDetailQuery(private bool) string {
 type productDetailRaw struct {
 	images, metadata, attributes, digitalType, seo, sku sql.NullString
 	categoryID, categoryPath                            sql.NullString
-	categorySystemID, customCategoryID                  sql.NullString
+	categorySystemID, customCategoryID, customCategoryPath, customCategoryNamePath sql.NullString
 	updated, quantity                                   sql.NullInt64
 	digitalFilled, hasVariants                          sql.NullBool
 }
@@ -123,6 +125,8 @@ func (r *productDetailRaw) scanArgs(product *models.Product, private bool) []any
 		&r.categoryPath,
 		&r.categorySystemID,
 		&r.customCategoryID,
+		&r.customCategoryPath,
+		&r.customCategoryNamePath,
 		&r.images,
 		&product.Created,
 		&r.updated,
@@ -189,6 +193,8 @@ func (r *productDetailRaw) decode(product *models.Product, private bool) error {
 		v := r.customCategoryID.String
 		product.CustomCategoryID = &v
 	}
+	product.CustomCategoryPath = r.customCategoryPath.String
+	product.CustomCategoryNamePath = r.customCategoryNamePath.String
 
 	return nil
 }

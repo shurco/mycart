@@ -39,6 +39,16 @@
       return { name, href: `/?category_path=${encodeURIComponent(prefix)}` }
     })
   })
+
+  const customBreadcrumbLinks = $derived.by(() => {
+    if (!product?.custom_category_name_path || !product?.custom_category_path) return []
+    const names = product.custom_category_name_path.split(' > ')
+    const ids = product.custom_category_path.split(' > ')
+    return names.map((name: string, i: number) => ({
+      name,
+      href: `/?custom_cat_id=${encodeURIComponent(ids[i] ?? '')}`,
+    }))
+  })
   // Guards against a stale response from a previous slug overwriting the
   // currently displayed product.
   let latestSlugRequest = ''
@@ -105,6 +115,12 @@
     if (res.success && res.result) {
       product = res.result
       load = true
+      console.debug('[cat] product', product.slug, {
+        category_path: product.category_path,
+        custom_category_id: product.custom_category_id,
+        custom_category_path: product.custom_category_path,
+        custom_category_name_path: product.custom_category_name_path,
+      })
 
       if (isBrowser() && product.seo) {
         updateSEOTags(product.seo)
@@ -176,6 +192,21 @@
       {#if breadcrumbLinks.length > 0}
         <nav aria-label="category breadcrumb" class="mb-4 flex flex-wrap items-center gap-1 text-xs">
           {#each breadcrumbLinks as crumb, i (i)}
+            {#if i > 0}
+              <span class="font-black text-gray-400">/</span>
+            {/if}
+            <a
+              href={crumb.href}
+              class="bg-gray-100 px-2 py-0.5 font-black uppercase tracking-wider text-black hover:underline"
+            >
+              {crumb.name}
+            </a>
+          {/each}
+        </nav>
+      {/if}
+      {#if customBreadcrumbLinks.length > 0}
+        <nav aria-label="custom category breadcrumb" class="mb-4 flex flex-wrap items-center gap-1 text-xs">
+          {#each customBreadcrumbLinks as crumb, i (i)}
             {#if i > 0}
               <span class="font-black text-gray-400">/</span>
             {/if}
