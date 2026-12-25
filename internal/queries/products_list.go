@@ -23,8 +23,15 @@ func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, 
 		Currency: currency["currency"].Value.(string),
 	}
 
+	resolvedCatPath := customCatID
+	if customCatID != "" {
+		if p, err2 := categoryAncestorPath(ctx, q.DB, customCatID); err2 == nil && p != "" {
+			resolvedCatPath = p
+		}
+	}
+
 	query := q.productListSelect(private)
-	queryPublic, queryAddon, params, countParams := productListFilter(q.DB.Dialect(), private, cartID, categoryID, attrFilters, customCatID, idList)
+	queryPublic, queryAddon, params, countParams := productListFilter(q.DB.Dialect(), private, cartID, categoryID, attrFilters, resolvedCatPath, idList)
 
 	query += queryPublic
 	query += queryAddon
