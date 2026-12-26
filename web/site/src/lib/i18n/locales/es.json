@@ -27,7 +27,9 @@
   "home": {
     "products": "PRODUCTOS",
     "noProductsFound": "NO SE ENCONTRARON PRODUCTOS",
-    "loading": "CARGANDO..."
+    "loading": "CARGANDO...",
+    "searchCategory": "SEARCH CATEGORY...",
+    "clearFilters": "BORRAR FILTROS"
   },
   "cart": {
     "yourCart": "TU CARRITO",

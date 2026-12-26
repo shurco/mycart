@@ -1,7 +1,7 @@
 import { validators, validateFields } from '$lib/utils/validation'
 import { MIN_NAME_LENGTH, MIN_SLUG_LENGTH, ERROR_MESSAGES } from '$lib/constants/validation'
 import { CENTS_PER_UNIT, DEFAULT_AMOUNT } from '$lib/constants/pricing'
-import type { Product, ProductOption, ProductVariant } from '$lib/types/models'
+import type { Product, ProductOption, ProductVariant, ProductAttribute } from '$lib/types/models'
 
 export interface ProductFormData {
   name: string
@@ -15,7 +15,11 @@ export interface ProductFormData {
   has_variants?: boolean
   active: boolean
   metadata: Array<{ key: string; value: string }>
-  attributes: string[]
+  attributes: ProductAttribute[]
+  category_id: string
+  category_path: string
+  category_system_id: string | null
+  custom_category_id: string | null
   digital: {
     type: '' | 'file' | 'data' | 'api'
   }
@@ -36,6 +40,10 @@ export function emptyProductForm(): ProductFormData {
     active: true,
     metadata: [],
     attributes: [],
+    category_id: '',
+    category_path: '',
+    category_system_id: null,
+    custom_category_id: null,
     digital: {
       type: ''
     },
@@ -44,24 +52,35 @@ export function emptyProductForm(): ProductFormData {
   }
 }
 
+function parseAmountToString(amount: string | number | undefined): string {
+  const v = typeof amount === 'string' ? parseFloat(amount) : (amount || 0)
+  return (v / CENTS_PER_UNIT).toFixed(2)
+}
+
+function categoryDefaults(product: Product) {
+  return {
+    category_id: product.category_id || '',
+    category_path: product.category_path || '',
+    category_system_id: product.category_system_id ?? null,
+    custom_category_id: product.custom_category_id ?? null,
+  }
+}
+
 // Converts Product from API to form data format with price conversion
 export function convertProductToFormData(product: Product): ProductFormData {
-  const amountValue = typeof product.amount === 'string' ? parseFloat(product.amount) : (product.amount || 0)
-  const amountInUnits = amountValue / CENTS_PER_UNIT
-  const amountStr = amountInUnits.toFixed(2)
-
   return {
     name: product.name || '',
     slug: product.slug || '',
     brief: product.brief || '',
     description: product.description || '',
-    amount: amountStr,
+    amount: parseAmountToString(product.amount),
     quantity: String(product.quantity || 0),
     sku: product.sku || '',
     has_variants: product.has_variants || false,
-    active: product.active !== undefined ? product.active : true,
+    active: product.active ?? true,
     metadata: product.metadata || [],
     attributes: product.attributes || [],
+    ...categoryDefaults(product),
     digital: product.digital || { type: '' },
     options: product.options || [],
     variants: product.variants || []

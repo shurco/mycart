@@ -76,7 +76,7 @@ func Cart(c fiber.Ctx) error {
 	// Pass cartID to include digital products purchased in this cart
 	var cartItems []map[string]any
 	if len(cart.Cart) > 0 {
-		products, err := db.ListProducts(c.Context(), false, 0, 0, cartID, cart.Cart...)
+		products, err := db.ListProducts(c.Context(), false, 0, 0, cartID, "", nil, "", cart.Cart...)
 		if err != nil {
 			log.ErrorStack(err)
 			return webutil.StatusInternalServerError(c)

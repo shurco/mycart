@@ -31,7 +31,7 @@ func TestProduct_FullLifecycle(t *testing.T) {
 	}
 
 	// Private listing should include the new (inactive) product.
-	list, err := db.ListProducts(ctx, true, 10, 0, "")
+	list, err := db.ListProducts(ctx, true, 10, 0, "", "", nil, "")
 	if err != nil {
 		t.Fatalf("ListProducts private: %v", err)
 	}
@@ -208,7 +208,7 @@ func TestListProducts_WithIDFilter(t *testing.T) {
 	// query builder appends "AND product.id IN (...)" with no preceding
 	// WHERE, which the SQLite driver rejects. This test pins the working
 	// path (public + idList) to catch regressions.
-	filtered, err := db.ListProducts(ctx, false, 0, 0, "", models.CartProduct{ProductID: p1.ID})
+	filtered, err := db.ListProducts(ctx, false, 0, 0, "", "", nil, "", models.CartProduct{ProductID: p1.ID})
 	if err != nil {
 		t.Fatalf("ListProducts idList: %v", err)
 	}
@@ -228,7 +228,7 @@ func TestListProducts_PublicShowsActiveWithoutDigitalContent(t *testing.T) {
 		t.Fatalf("UpdateActive: %v", err)
 	}
 
-	pub, err := db.ListProducts(ctx, false, 10, 0, "")
+	pub, err := db.ListProducts(ctx, false, 10, 0, "", "", nil, "")
 	if err != nil {
 		t.Fatalf("ListProducts public: %v", err)
 	}
@@ -269,7 +269,7 @@ func TestListProducts_PublicShowsAPIProduct(t *testing.T) {
 		t.Fatalf("UpdateActive: %v", err)
 	}
 
-	pub, err := db.ListProducts(ctx, false, 10, 0, "")
+	pub, err := db.ListProducts(ctx, false, 10, 0, "", "", nil, "")
 	if err != nil {
 		t.Fatalf("ListProducts public: %v", err)
 	}
@@ -293,7 +293,7 @@ func TestListProducts_PublicWithCartID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pub, err := db.ListProducts(ctx, false, 10, 0, "cart-stub-123")
+	pub, err := db.ListProducts(ctx, false, 10, 0, "cart-stub-123", "", nil, "")
 	if err != nil {
 		t.Fatalf("ListProducts public: %v", err)
 	}
@@ -318,7 +318,7 @@ func TestListProducts_ReturnsAllImages(t *testing.T) {
 		}
 	}
 
-	list, err := db.ListProducts(ctx, true, 10, 0, "")
+	list, err := db.ListProducts(ctx, true, 10, 0, "", "", nil, "")
 	if err != nil {
 		t.Fatalf("ListProducts: %v", err)
 	}
@@ -386,7 +386,7 @@ func TestAddProduct_PersistsMetadataAndAttributes(t *testing.T) {
 
 	in := validProductInput()
 	in.Metadata = []models.Metadata{{Key: "color", Value: "red"}}
-	in.Attributes = []string{"size-M", "size-L"}
+	in.Attributes = []models.ProductAttribute{{Handle: "size-M", Title: "size-M"}, {Handle: "size-L", Title: "size-L"}}
 	p, err := db.AddProduct(ctx, in)
 	if err != nil {
 		t.Fatalf("AddProduct: %v", err)
@@ -406,7 +406,11 @@ func TestAddProduct_PersistsMetadataAndAttributes(t *testing.T) {
 	if len(priv.Metadata) != 1 || priv.Metadata[0].Key != "color" {
 		t.Errorf("metadata not persisted: %+v", priv.Metadata)
 	}
-	if !strings.Contains(strings.Join(priv.Attributes, ","), "size-M") {
+	attrHandles := make([]string, len(priv.Attributes))
+	for i, a := range priv.Attributes {
+		attrHandles[i] = a.Handle
+	}
+	if !strings.Contains(strings.Join(attrHandles, ","), "size-M") {
 		t.Errorf("attributes not persisted: %+v", priv.Attributes)
 	}
 }

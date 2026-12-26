@@ -22,6 +22,8 @@
     "@tiptap/extension-placeholder": "^3.35.0",
     "@tiptap/pm": "^3.35.0",
     "@tiptap/starter-kit": "^3.35.0",
+    "bits-ui": "^2.24.3",
+    "fuse.js": "^7.5.0",
     "isomorphic-dompurify": "^3.23.0",
     "nprogress": "^0.2.0",
     "svelte": "^5.56.4",

@@ -49,8 +49,8 @@ func (q *ProductQueries) insertProductRow(ctx context.Context, tx *database.Tx, 
 	query := `
 		INSERT INTO product (
 			id, name, brief, "desc", slug, amount, quantity, sku,
-			has_variants, metadata, attribute, seo, digital, active
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			has_variants, metadata, attribute, seo, digital, category_id, category_path, active
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 
 	metadata, attributes, seo, err := q.marshalProductJSON(product)
@@ -72,6 +72,8 @@ func (q *ProductQueries) insertProductRow(ctx context.Context, tx *database.Tx, 
 		attributes,
 		seo,
 		product.Digital.Type,
+		product.CategoryID,
+		product.CategoryPath,
 		product.Active,
 	)
 	if err != nil {

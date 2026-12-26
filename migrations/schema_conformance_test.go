@@ -2,6 +2,7 @@ package migrations_test
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -241,11 +242,13 @@ func sqliteIndexColumns(t *testing.T, conn *database.Conn, index string) []strin
 
 	var cols []string
 	for rows.Next() {
-		var name string
+		var name sql.NullString
 		if err := rows.Scan(&name); err != nil {
 			t.Fatalf("scan index column of %s: %v", index, err)
 		}
-		cols = append(cols, name)
+		if name.Valid {
+			cols = append(cols, name.String)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		t.Fatalf("read index columns of %s: %v", index, err)

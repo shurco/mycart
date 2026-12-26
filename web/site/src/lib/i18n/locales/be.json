@@ -27,7 +27,9 @@
   "home": {
     "products": "ТАВАРЫ",
     "noProductsFound": "ТАВАРЫ НЕ ЗНОЙДЗЕНЫ",
-    "loading": "ЗАГРУЗКА..."
+    "loading": "ЗАГРУЗКА...",
+    "searchCategory": "SEARCH CATEGORY...",
+    "clearFilters": "АЧЫСЦІЦЬ ФІЛЬТРЫ"
   },
   "cart": {
     "yourCart": "ВАШ КОШЫК",

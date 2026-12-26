@@ -27,7 +27,9 @@
   "home": {
     "products": "PRODUCTS",
     "noProductsFound": "NO PRODUCTS FOUND",
-    "loading": "LOADING..."
+    "loading": "LOADING...",
+    "searchCategory": "SEARCH CATEGORY...",
+    "clearFilters": "CLEAR FILTERS"
   },
   "cart": {
     "yourCart": "YOUR CART",

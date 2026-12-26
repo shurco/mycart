@@ -14,7 +14,7 @@ import (
 var db atomic.Pointer[Base]
 
 // Base aggregates the query groups for settings, authentication, installation,
-// pages, products, carts and storefront customers.
+// pages, products, carts, storefront customers and categories.
 //
 // Every group shares one handle, so the whole application always talks to the
 // same database in the same dialect.
@@ -28,6 +28,7 @@ type Base struct {
 	ProductQueries
 	CartQueries
 	CustomerQueries
+	CategoryQueries
 	SEOQueries
 }
 
@@ -42,6 +43,7 @@ func NewBase(conn *database.Conn) *Base {
 		ProductQueries:  ProductQueries{DB: conn},
 		CartQueries:     CartQueries{DB: conn},
 		CustomerQueries: CustomerQueries{DB: conn},
+		CategoryQueries: CategoryQueries{DB: conn},
 		SEOQueries:      SEOQueries{DB: conn},
 	}
 }

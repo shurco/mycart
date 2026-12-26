@@ -66,7 +66,7 @@ func main() {
 			SKU:         record[6],
 			Active:      active,
 			Metadata:    []models.Metadata{},
-			Attributes:  []string{"Sample", "Generated"},
+			Attributes:  []models.ProductAttribute{{Handle: "sample", Title: "Sample"}, {Handle: "generated", Title: "Generated"}},
 			Digital:     models.Digital{},
 		}
 

@@ -29,7 +29,7 @@ func Products(c fiber.Ctx) error {
 
 	p := webutil.ParsePagination(c)
 
-	products, err := db.ListProducts(c.Context(), true, p.Limit, p.Offset, "")
+	products, err := db.ListProducts(c.Context(), true, p.Limit, p.Offset, "", "", nil, "")
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)

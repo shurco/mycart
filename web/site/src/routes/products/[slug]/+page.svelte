@@ -30,6 +30,25 @@
   let loading = $state(true)
   let selectedVariant = $state<ProductVariant | null>(null)
   let selectedQuantity = $state(1)
+
+  const breadcrumbLinks = $derived.by(() => {
+    if (!product?.category_path) return []
+    const parts = product.category_path.split(' > ')
+    return parts.map((name: string, i: number) => {
+      const prefix = parts.slice(0, i + 1).join(' > ')
+      return { name, href: `/?category_path=${encodeURIComponent(prefix)}` }
+    })
+  })
+
+  const customBreadcrumbLinks = $derived.by(() => {
+    if (!product?.custom_category_name_path || !product?.custom_category_path) return []
+    const names = product.custom_category_name_path.split(' > ')
+    const ids = product.custom_category_path.split(' > ')
+    return names.map((name: string, i: number) => ({
+      name,
+      href: `/?custom_cat_id=${encodeURIComponent(ids[i] ?? '')}`,
+    }))
+  })
   // Guards against a stale response from a previous slug overwriting the
   // currently displayed product.
   let latestSlugRequest = ''
@@ -96,6 +115,12 @@
     if (res.success && res.result) {
       product = res.result
       load = true
+      console.debug('[cat] product', product.slug, {
+        category_path: product.category_path,
+        custom_category_id: product.custom_category_id,
+        custom_category_path: product.custom_category_path,
+        custom_category_name_path: product.custom_category_name_path,
+      })
 
       if (isBrowser() && product.seo) {
         updateSEOTags(product.seo)
@@ -164,7 +189,37 @@
 {:else if load && product}
   <section class="min-h-screen bg-white px-4 py-12 sm:px-6 lg:px-8">
     <div class="mx-auto max-w-screen-xl">
-      <h1 class="mb-8 text-4xl font-black tracking-tighter text-black uppercase sm:text-5xl">
+      {#if breadcrumbLinks.length > 0}
+        <nav aria-label="category breadcrumb" class="mb-4 flex flex-wrap items-center gap-1 text-xs">
+          {#each breadcrumbLinks as crumb, i (i)}
+            {#if i > 0}
+              <span class="font-black text-gray-400">/</span>
+            {/if}
+            <a
+              href={crumb.href}
+              class="bg-gray-100 px-2 py-0.5 font-black uppercase tracking-wider text-black hover:underline"
+            >
+              {crumb.name}
+            </a>
+          {/each}
+        </nav>
+      {/if}
+      {#if customBreadcrumbLinks.length > 0}
+        <nav aria-label="custom category breadcrumb" class="mb-4 flex flex-wrap items-center gap-1 text-xs">
+          {#each customBreadcrumbLinks as crumb, i (i)}
+            {#if i > 0}
+              <span class="font-black text-gray-400">/</span>
+            {/if}
+            <a
+              href={crumb.href}
+              class="bg-gray-100 px-2 py-0.5 font-black uppercase tracking-wider text-black hover:underline"
+            >
+              {crumb.name}
+            </a>
+          {/each}
+        </nav>
+      {/if}
+      <h1 class="mb-4 text-4xl font-black tracking-tighter text-black uppercase sm:text-5xl">
         {product.name}
       </h1>
       <div class="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
@@ -175,10 +230,16 @@
           <div class="brutal-card p-8">
             {#if product.attributes && product.attributes.length > 0}
               <div class="mb-6 flex flex-wrap gap-2">
-                {#each product.attributes as attr (attr)}
-                  <span class="bg-blue-300 px-4 py-2 text-sm font-black tracking-wider text-black uppercase">
-                    {attr}
-                  </span>
+                {#each product.attributes as attr (attr.handle)}
+                  {#if attr.value}
+                    <span class="bg-blue-300 px-4 py-2 text-sm font-black tracking-wider text-black uppercase">
+                      {attr.title || attr.handle}: {attr.value}
+                    </span>
+                  {:else}
+                    <span class="bg-blue-300 px-4 py-2 text-sm font-black tracking-wider text-black uppercase">
+                      {attr.title || attr.handle}
+                    </span>
+                  {/if}
                 {/each}
               </div>
             {/if}

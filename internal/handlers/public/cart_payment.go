@@ -147,7 +147,7 @@ func loadCheckoutCart(ctx context.Context, db *queries.Base, payment *models.Car
 		currency: setting["currency"].Value.(string),
 	}
 
-	checkout.products, err = db.ListProducts(ctx, false, 0, 0, "", payment.Products...)
+	checkout.products, err = db.ListProducts(ctx, false, 0, 0, "", "", nil, "", payment.Products...)
 	if err != nil {
 		return nil, err
 	}

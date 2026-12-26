@@ -30,7 +30,13 @@ func TestProduct_Validate(t *testing.T) {
 		{"zero amount (free product)", func(p *Product) { p.Amount = 0 }, false},
 		{"negative amount", func(p *Product) { p.Amount = -1 }, true},
 		{"short name", func(p *Product) { p.Name = "x" }, true},
-		{"attribute too short", func(p *Product) { p.Attributes = []string{"a"} }, true},
+		{"too many attributes", func(p *Product) {
+			attrs := make([]ProductAttribute, 101)
+			for i := range attrs {
+				attrs[i] = ProductAttribute{Handle: "h", Title: "t"}
+			}
+			p.Attributes = attrs
+		}, true},
 		{"metadata required", func(p *Product) {
 			p.Metadata = []Metadata{{Key: "", Value: "v"}}
 		}, true},

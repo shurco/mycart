@@ -49,6 +49,10 @@ type Dialect interface {
 	// booleans as 0/1, which would otherwise serialise as a number and fail
 	// to unmarshal into a Go bool.
 	JSONBool(column string) string
+	// JSONArrayAttrFilter returns an EXISTS subquery that checks whether the
+	// JSON array column col contains an element whose "handle" field equals the
+	// first ? parameter and whose "value" field equals the second ? parameter.
+	JSONArrayAttrFilter(col string) string
 }
 
 // SQLite returns the dialect used for the embedded default database.

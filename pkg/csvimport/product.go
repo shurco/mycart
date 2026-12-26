@@ -127,7 +127,7 @@ func (c *CSVImporter) parseAttributes(product *models.Product, record []string, 
 	attrStrs := strings.Split(record[idx], "|")
 	for _, attr := range attrStrs {
 		if trimmed := strings.TrimSpace(attr); trimmed != "" {
-			product.Attributes = append(product.Attributes, trimmed)
+			product.Attributes = append(product.Attributes, models.ProductAttribute{Handle: trimmed, Title: trimmed})
 		}
 	}
 }

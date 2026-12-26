@@ -121,12 +121,16 @@ func buildImageString(images []models.File) string {
 	return strings.Join(filenames, "|")
 }
 
-// buildAttributeString joins attributes with pipe separator
-func buildAttributeString(attributes []string) string {
+// buildAttributeString joins attribute handles with pipe separator
+func buildAttributeString(attributes []models.ProductAttribute) string {
 	if len(attributes) == 0 {
 		return ""
 	}
-	return strings.Join(attributes, "|")
+	handles := make([]string, len(attributes))
+	for i, a := range attributes {
+		handles[i] = a.Handle
+	}
+	return strings.Join(handles, "|")
 }
 
 // buildVariantsB3String generates B3 format variant string
@@ -206,7 +210,7 @@ func ExportProducts(c fiber.Ctx) error {
 	db := queries.DB()
 
 	// Get all products
-	products, err := db.ListProducts(c.Context(), true, 0, 0, "")
+	products, err := db.ListProducts(c.Context(), true, 0, 0, "", "", nil, "")
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)

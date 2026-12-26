@@ -38,13 +38,77 @@ func Products(c fiber.Ctx) error {
 
 	p := webutil.ParsePagination(c)
 
-	products, err := db.ListProducts(c.Context(), false, p.Limit, p.Offset, "")
+	categoryID := c.Query("category_path")
+
+	customCatID := c.Query("custom_cat_id")
+
+	var attrFilters [][2]string
+	for k, v := range c.Queries() {
+		if strings.HasPrefix(k, "attr[") && strings.HasSuffix(k, "]") && v != "" {
+			handle := k[5 : len(k)-1]
+			if handle != "" {
+				attrFilters = append(attrFilters, [2]string{handle, v})
+			}
+		}
+	}
+
+	products, err := db.ListProducts(c.Context(), false, p.Limit, p.Offset, "", categoryID, attrFilters, customCatID)
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Products", products)
+}
+
+// ProductFilters returns filterable attributes and their available values across active products.
+func ProductFilters(c fiber.Ctx) error {
+	db := queries.DB()
+	log := logging.New()
+	filters, err := db.ListProductFilters(c.Context())
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+	if filters == nil {
+		filters = []models.ProductFilterDef{}
+	}
+	return webutil.Response(c, fiber.StatusOK, "Filters", filters)
+}
+
+// ProductCategories returns distinct category_ids of active products.
+func ProductCategories(c fiber.Ctx) error {
+	db := queries.DB()
+	log := logging.New()
+	ids, err := db.ListProductCategoryIDs(c.Context())
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+	if ids == nil {
+		ids = []string{}
+	}
+	return webutil.Response(c, fiber.StatusOK, "Categories", struct {
+		CategoryIDs []string `json:"category_ids"`
+	}{CategoryIDs: ids})
+}
+
+// CustomCategoryGroups returns non-Shopify category systems with their root categories
+// that appear on at least one active product.
+func CustomCategoryGroups(c fiber.Ctx) error {
+	db := queries.DB()
+	log := logging.New()
+	groups, err := db.CategoryQueries.ListSiteCustomCategorySystems(c.Context())
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+	if groups == nil {
+		groups = []models.CategorySystemWithCategories{}
+	}
+	return webutil.Response(c, fiber.StatusOK, "CategoryGroups", struct {
+		Groups []models.CategorySystemWithCategories `json:"groups"`
+	}{Groups: groups})
 }
 
 // Product returns a single active product by slug for public access.
